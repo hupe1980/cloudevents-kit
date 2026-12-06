@@ -1,0 +1,21 @@
+[package]
+name = "cloudevents-kit-oracles"
+version = "0.0.0"
+edition = "2024"
+# proptest 1.12 needs 1.88; the main crate's MSRV (1.85) is unaffected.
+rust-version = "1.88"
+publish = false
+description = "Differential tests of cloudevents-kit against independent implementations. Never published."
+license = "MIT OR Apache-2.0"
+
+[dev-dependencies]
+cloudevents-kit = { path = "..", features = ["json"] }
+# `http-binding` is the framework-free HTTP reader (`binding::http::to_event`).
+cloudevents-sdk = { version = "0.9", default-features = false, features = ["http-binding"] }
+http = "1"
+base64 = "0.22"
+fluent-uri = "0.4"
+percent-encoding = "2.3"
+jsonschema = { version = "0.64", default-features = false }
+proptest = "1.12"
+serde_json = "1"

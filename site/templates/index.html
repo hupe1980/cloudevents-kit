@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+
+{% block structured_data %}
+{{ super() }}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {%- for item in section.extra.faq %}
+    {
+      "@type": "Question",
+      "name": {{ item.q | json_encode | safe }},
+      "acceptedAnswer": { "@type": "Answer", "text": {{ item.a | json_encode | safe }} }
+    }{% if not loop.last %},{% endif %}
+    {%- endfor %}
+  ]
+}
+</script>
+{% endblock %}
+
+{% block content %}
+<div class="wrap">
+  <section class="hero">
+    <p class="eyebrow">Rust library · MIT or Apache-2.0</p>
+    <h1>Strict CloudEvents for Rust</h1>
+    <p class="lede">Read and write CloudEvents 1.0 over HTTP and Kafka, in any mode, from any framework.
+      An event that exists is valid; a bad one is refused with a stable code and a reason that cites the specification.</p>
+    <p class="install"><code>cargo add cloudevents-kit</code></p>
+    <div class="cta">
+      <a class="btn btn-primary" href="{{ get_url(path='@/docs/getting-started.md') }}">Get started</a>
+      <a class="btn" href="{{ get_url(path='@/docs/basics.md') }}">CloudEvents in ten minutes</a>
+      <a class="btn" href="{{ config.extra.docs_rs }}">API reference</a>
+    </div>
+    <ul class="facts" aria-label="At a glance">
+      <li><strong>0</strong> dependencies without features</li>
+      <li><strong>no_std</strong> with <code>alloc</code></li>
+      <li><strong>13</strong> stable refusal codes</li>
+      <li><strong>0</strong> lines of <code>unsafe</code></li>
+    </ul>
+  </section>
+
+  <div class="split">
+    <div>
+      <h2 id="receive">Receive an event</h2>
+      <p>Binary, structured or batched: the mode is detected from the headers. Every rule of the specification is checked before you see the event.</p>
+{{ <rust_file path="includes/snippet-receive.md" /> | markdown | safe }}
+    </div>
+    <div>
+      <h2 id="produce">Send one</h2>
+      <p>The builder checks every value when it builds. The bindings are pure functions: headers and a body out, sent with the client you already use.</p>
+{{ <rust_file path="includes/snippet-produce.md" /> | markdown | safe }}
+    </div>
+  </div>
+
+  <section aria-labelledby="why">
+    <h2 id="why">Why cloudevents-kit</h2>
+    <div class="grid">
+      <div class="card"><h3>Valid by construction</h3><p>Every reader goes through the one builder. Code that holds an <code>Event</code> never checks it again.</p></div>
+      <div class="card"><h3>Refusals you can act on</h3><p>One error type with thirteen stable codes for metrics and dead-letter queues, the attribute named, the rule cited. Peer text is escaped, data is never quoted.</p></div>
+      <div class="card"><h3>Nothing changed in transit</h3><p><code>time</code> keeps the text that was sent, data keeps its bytes. An event equals itself after any trip through a format or binding.</p></div>
+      <div class="card"><h3>Runs anywhere</h3><p>Sans-I/O: headers and bytes in, an event out. No framework, no runtime, <code>no_std</code>, Cortex-M and WebAssembly.</p></div>
+      <div class="card"><h3>Receivers and routers</h3><p>Typed extensions, receiver profiles as a <code>const</code>, and Subscriptions API filters with CloudEvents SQL, refused when invalid, never matched as everything.</p></div>
+      <div class="card"><h3>Built for hostile input</h3><p>Limits on every size before anything is built, duplicates and smuggled headers refused, no panic path, fuzzed.</p></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="guides">
+    <h2 id="guides">Guides</h2>
+    <div class="grid">
+      {% set docs = get_section(path="docs/_index.md") %}
+      {% for p in docs.pages %}
+      <a class="card card-link" href="{{ p.permalink }}"><h3>{{ p.title }}</h3><p>{{ p.description }}</p></a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="faq" aria-labelledby="faq">
+    <h2 id="faq">Questions</h2>
+    {% for item in section.extra.faq %}
+    <details>
+      <summary>{{ item.q }}</summary>
+      <p>{{ item.a }}</p>
+    </details>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

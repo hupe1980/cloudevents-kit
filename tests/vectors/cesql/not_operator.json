@@ -1,0 +1,38 @@
+{
+ "source": "CloudEvents SQL TCK, cesql/cesql_tck/not_operator.yaml in cloudevents/spec (main, 2026-12-06), Apache-2.0; converted to JSON unchanged",
+ "name": "Not operator",
+ "tests": [
+  {
+   "name": "Not true",
+   "expression": "NOT TRUE",
+   "result": false
+  },
+  {
+   "name": "Not false",
+   "expression": "NOT FALSE",
+   "result": true
+  },
+  {
+   "name": "Not true with casting",
+   "expression": "NOT 'TRUE'",
+   "result": false
+  },
+  {
+   "name": "Not false 10 with casting",
+   "expression": "NOT 'FALSE'",
+   "result": true
+  },
+  {
+   "name": "Invalid int cast",
+   "expression": "NOT 10",
+   "result": true,
+   "error": "cast"
+  },
+  {
+   "name": "Not missing attribute",
+   "expression": "NOT missing",
+   "result": false,
+   "error": "missingAttribute"
+  }
+ ]
+}

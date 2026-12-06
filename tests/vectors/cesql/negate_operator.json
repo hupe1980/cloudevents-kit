@@ -1,0 +1,37 @@
+{
+ "source": "CloudEvents SQL TCK, cesql/cesql_tck/negate_operator.yaml in cloudevents/spec (main, 2026-12-06), Apache-2.0; converted to JSON unchanged",
+ "name": "Negate operator",
+ "tests": [
+  {
+   "name": "Minus 10",
+   "expression": -10,
+   "result": -10
+  },
+  {
+   "name": "Minus minus 10",
+   "expression": "--10",
+   "result": 10
+  },
+  {
+   "name": "Minus 10 with casting",
+   "expression": "-'10'",
+   "result": -10
+  },
+  {
+   "name": "Minus minus 10 with casting",
+   "expression": "--'10'",
+   "result": 10
+  },
+  {
+   "name": "Minus with boolean cast",
+   "expression": "-TRUE",
+   "result": -1
+  },
+  {
+   "name": "Minus with missing attribute",
+   "expression": "-missing",
+   "result": 0,
+   "error": "missingAttribute"
+  }
+ ]
+}

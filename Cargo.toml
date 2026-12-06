@@ -1,19 +1,68 @@
 [package]
 name = "cloudevents-kit"
-version = "0.0.1"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
-description = "Strict, sans-I/O CloudEvents for Rust: typed extensions, receiver profiles, protocol bindings as pure functions and Subscriptions API filters; no_std"
+description = "Strict, sans-I/O CloudEvents 1.0 for Rust: JSON, HTTP and Kafka bindings as pure functions, typed extensions, receiver profiles, Subscriptions API filters with CloudEvents SQL (CESQL); no_std"
 documentation = "https://docs.rs/cloudevents-kit"
+homepage = "https://hupe1980.github.io/cloudevents-kit/"
 repository = "https://github.com/hupe1980/cloudevents-kit"
 readme = "README.md"
 license = "MIT OR Apache-2.0"
-keywords = ["cloudevents", "events", "event-driven", "webhooks", "no-std"]
-categories = ["encoding", "network-programming", "no-std"]
-include = ["/src", "/README.md", "/CHANGELOG.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+keywords = ["cloudevents", "cesql", "webhooks", "kafka", "no-std"]
+categories = ["encoding", "network-programming", "no-std", "parser-implementations"]
+include = ["/src", "/examples", "/tests", "/site/content/docs", "/site/includes", "/README.md", "/CHANGELOG.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
 
+[workspace]
+members = [".", "oracles"]
+exclude = ["fuzz"]
+
+[features]
+default = ["json"]
+# The JSON event format, structured and batched modes, `Event::data_as`, `Data::json`,
+# `Filters::parse`, serde for `Event`.
+json = ["dep:serde", "dep:serde_json"]
+# Conversions between `Timestamp` and `time::OffsetDateTime` (time's MSRV, 1.88).
+time = ["dep:time"]
+# Conversions between `Timestamp` and `jiff::Timestamp`.
+jiff = ["dep:jiff"]
+# `Headers` for `http::HeaderMap` and `Message::header_map` (needs std).
+http = ["dep:http"]
+
+# Without features the crate has no dependencies at all; `just deny` keeps it so.
 [dependencies]
+serde = { version = "1.0.228", default-features = false, features = ["alloc"], optional = true }
+serde_json = { version = "1.0.154", default-features = false, features = ["alloc", "raw_value"], optional = true }
+time = { version = "0.3.55", default-features = false, features = ["alloc"], optional = true }
+jiff = { version = "1.1", default-features = false, features = ["alloc"], optional = true }
+http = { version = "1.4", optional = true }
+
+[dev-dependencies]
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.154"
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[[example]]
+name = "receive"
+required-features = ["json"]
+
+[[example]]
+name = "produce"
+required-features = ["json"]
+
+[[example]]
+name = "route"
+required-features = ["json"]
 
 [lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(docsrs)"] }
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+must_use_candidate = "allow"

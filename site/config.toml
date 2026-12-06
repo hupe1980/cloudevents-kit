@@ -1,0 +1,31 @@
+base_url = "https://hupe1980.github.io/cloudevents-kit"
+title = "cloudevents-kit"
+description = "Strict, sans-I/O CloudEvents 1.0 for Rust: the JSON format, HTTP and Kafka bindings, typed extensions, receiver profiles, Subscriptions API filters and CloudEvents SQL (CESQL); no_std, no dependencies without features, every refusal with a stable code."
+default_language = "en"
+author = "hupe1980"
+
+compile_sass = false
+build_search_index = false
+generate_feeds = false
+minify_html = true
+
+[link_checker]
+internal_level = "error"
+
+[markdown]
+insert_anchor_links = "heading"
+smart_punctuation = false
+bottom_footnotes = true
+
+[markdown.highlighting]
+style = "class"
+light_theme = "ayu-light"
+dark_theme = "ayu-dark"
+
+[extra]
+repository = "https://github.com/hupe1980/cloudevents-kit"
+crate_name = "cloudevents-kit"
+version = "0.1.0"
+crates_io = "https://crates.io/crates/cloudevents-kit"
+docs_rs = "https://docs.rs/cloudevents-kit"
+license = "MIT OR Apache-2.0"

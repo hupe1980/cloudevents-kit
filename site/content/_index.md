@@ -1,0 +1,40 @@
++++
+title = "cloudevents-kit"
+template = "index.html"
+
+[[extra.faq]]
+q = "How do I receive a CloudEvent in Rust?"
+a = "Pass the request's headers and body to cloudevents_kit::http::read. It detects binary and structured mode, checks every rule of the specification and returns an Event or a Refusal with a stable code. With the http feature, an axum or hyper HeaderMap is accepted as it is."
+
+[[extra.faq]]
+q = "Does it work with axum, actix, hyper or reqwest?"
+a = "With all of them, without an integration crate: the bindings are pure functions over headers and bytes. A reader takes a &http::HeaderMap (feature http), a slice of pairs or any iterator of name and value; a writer returns a Message with headers and a body that you hand to your client or response."
+
+[[extra.faq]]
+q = "How do I send CloudEvents to Kafka?"
+a = "kafka::binary or kafka::structured turn an Event into a Record with key, headers and value for any Kafka client. The key is your choice: none, given bytes, or the event's partitionkey."
+
+[[extra.faq]]
+q = "Why was my event refused?"
+a = "Refusal::code() names the class (missing-attribute, invalid-attribute, duplicate-attribute, ...) and attribute() names the attribute. The Display text says what was wrong and cites the section of the specification it breaks. The Refusals page lists every code."
+
+[[extra.faq]]
+q = "Can it filter events like a broker?"
+a = "Yes. filter::Filters parses the Subscriptions API dialects exact, prefix, suffix, all, any, not and sql. An invalid filter is refused when parsed, never treated as match-all."
+
+[[extra.faq]]
+q = "Does it support CloudEvents SQL (CESQL)?"
+a = "Yes, CESQL v1.0 with every built-in function, as the sql filter dialect (Knative's cesql key is read too) and as sql::Expression, which returns the value and the first error. Every case of the CESQL TCK passes. A filter matches only when the expression is true without an error."
+
+[[extra.faq]]
+q = "How do I answer the Azure Event Grid validation request?"
+a = "http::webhook::request(method, headers) recognises the OPTIONS handshake; request.allow() returns the consent headers for a 200 response."
+
+[[extra.faq]]
+q = "Does it run without std?"
+a = "Yes. The crate is no_std with alloc. Without features it has no dependencies and reads and writes binary mode on HTTP and Kafka; the json feature (default) adds the JSON format with serde and serde_json."
+
+[[extra.faq]]
+q = "Is a CloudEvent authenticated?"
+a = "No. source, authid, the classification attributes and every other attribute are claims by the sender. Authenticate the transport (mutual TLS, signed requests, broker ACLs) and decide what to trust from that."
++++

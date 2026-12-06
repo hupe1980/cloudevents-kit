@@ -1,0 +1,21 @@
+{
+ "source": "CloudEvents SQL TCK, cesql/cesql_tck/sub_expression.yaml in cloudevents/spec (main, 2026-12-06), Apache-2.0; converted to JSON unchanged",
+ "name": "Sub expressions",
+ "tests": [
+  {
+   "name": "Sub expression with literal",
+   "expression": "(TRUE)",
+   "result": true
+  },
+  {
+   "name": "Math (1)",
+   "expression": "4 * (2 + 3)",
+   "result": 20
+  },
+  {
+   "name": "Math (2)",
+   "expression": "(2 + 3) * 4",
+   "result": 20
+  }
+ ]
+}

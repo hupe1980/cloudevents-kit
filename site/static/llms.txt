@@ -1,0 +1,37 @@
+# cloudevents-kit
+
+> Strict, sans-I/O CloudEvents 1.0 for Rust: the JSON format, the HTTP and Kafka bindings
+> as pure functions, typed extensions, receiver profiles, Subscriptions API filters with
+> CloudEvents SQL (CESQL v1.0), and the web hook handshake. no_std + alloc, no
+> dependencies without features. MIT OR Apache-2.0.
+
+- Crate: https://crates.io/crates/cloudevents-kit (`cargo add cloudevents-kit`)
+- API reference: https://docs.rs/cloudevents-kit
+- Source: https://github.com/hupe1980/cloudevents-kit
+
+Key facts: `http::read(headers, body)` reads binary or structured mode from any headers
+(`&http::HeaderMap` with feature `http`, slices of pairs, `headers(iter)`);
+`Event::builder(id, source, type)...build()` checks every value; `http::binary`,
+`http::structured`, `http::batch` and `kafka::binary`/`structured` return headers and a
+body. Every failure is a `Refusal` with a stable `code()` and `attribute()`. Duplicate
+attributes, `ce-data` and disagreeing headers are refused. `time` keeps its text; data
+keeps its bytes. Filters: missing attribute is false, values compare as canonical
+strings, invalid filters are refused. `sql`/`cesql` filters and `sql::Expression`
+implement CESQL v1.0 (every TCK case); an error never passes a filter. Features: json
+(default), http, jiff, time.
+
+## Docs
+
+- [Getting started](https://hupe1980.github.io/cloudevents-kit/docs/getting-started/): receive, produce, refusals
+- [CloudEvents in ten minutes](https://hupe1980.github.io/cloudevents-kit/docs/basics/): attributes, types, formats, bindings, modes
+- [Receiving](https://hupe1980.github.io/cloudevents-kit/docs/receiving/): headers from any server, modes, batches, limits
+- [Producing](https://hupe1980.github.io/cloudevents-kit/docs/producing/): builder, data kinds, binary, structured, batch
+- [Profiles and extensions](https://hupe1980.github.io/cloudevents-kit/docs/extensions/): typed accessors, receiver profiles
+- [Filters](https://hupe1980.github.io/cloudevents-kit/docs/filters/): Subscriptions API dialects, CloudEvents SQL, semantics
+- [Kafka](https://hupe1980.github.io/cloudevents-kit/docs/kafka/): records, keys, tombstones
+- [Web hooks](https://hupe1980.github.io/cloudevents-kit/docs/webhooks/): the Event Grid handshake
+- [Refusals](https://hupe1980.github.io/cloudevents-kit/docs/refusals/): every code
+- [Limits](https://hupe1980.github.io/cloudevents-kit/docs/limits/): defaults
+- [Security](https://hupe1980.github.io/cloudevents-kit/docs/security/): what an event proves, what the crate guarantees
+- [Compared](https://hupe1980.github.io/cloudevents-kit/docs/comparison/): cloudevents-sdk
+- [Status](https://hupe1980.github.io/cloudevents-kit/docs/status/): spec coverage

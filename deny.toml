@@ -2,6 +2,8 @@
 
 [graph]
 all-features = true
+# What users get: test peers and dev tools are not shipped.
+exclude-dev = true
 
 [advisories]
 unmaintained = "all"

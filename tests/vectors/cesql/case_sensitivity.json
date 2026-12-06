@@ -1,0 +1,41 @@
+{
+ "source": "CloudEvents SQL TCK, cesql/cesql_tck/case_sensitivity.yaml in cloudevents/spec (main, 2026-12-06), Apache-2.0; converted to JSON unchanged",
+ "name": "Case sensitivity",
+ "tests": [
+  {
+   "name": true,
+   "expression": true,
+   "result": true
+  },
+  {
+   "name": true,
+   "expression": true,
+   "result": true
+  },
+  {
+   "name": "tRuE",
+   "expression": "tRuE",
+   "result": true
+  },
+  {
+   "name": false,
+   "expression": false,
+   "result": false
+  },
+  {
+   "name": false,
+   "expression": false,
+   "result": false
+  },
+  {
+   "name": "FaLsE",
+   "expression": "FaLsE",
+   "result": false
+  },
+  {
+   "name": "String literals casing preserved",
+   "expression": "'aBcD'",
+   "result": "aBcD"
+  }
+ ]
+}

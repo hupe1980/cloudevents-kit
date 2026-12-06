@@ -1,0 +1,27 @@
+{
+ "source": "CloudEvents SQL TCK, cesql/cesql_tck/integer_builtin_functions.yaml in cloudevents/spec (main, 2026-12-06), Apache-2.0; converted to JSON unchanged",
+ "name": "Integer builtin functions",
+ "tests": [
+  {
+   "name": "ABS (1)",
+   "expression": "ABS(10)",
+   "result": 10
+  },
+  {
+   "name": "ABS (2)",
+   "expression": "ABS(-10)",
+   "result": 10
+  },
+  {
+   "name": "ABS (3)",
+   "expression": "ABS(0)",
+   "result": 0
+  },
+  {
+   "name": "ABS overflow",
+   "expression": "ABS(-2147483648)",
+   "result": 2147483647,
+   "error": "math"
+  }
+ ]
+}

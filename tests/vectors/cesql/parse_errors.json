@@ -1,0 +1,11 @@
+{
+ "source": "CloudEvents SQL TCK, cesql/cesql_tck/parse_errors.yaml in cloudevents/spec (main, 2026-12-06), Apache-2.0; converted to JSON unchanged",
+ "name": "Parsing errors",
+ "tests": [
+  {
+   "name": "No closed parenthesis",
+   "expression": "ABC(",
+   "error": "parse"
+  }
+ ]
+}
