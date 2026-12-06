@@ -1,0 +1,19 @@
+[package]
+name = "cloudevents-kit"
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.85"
+description = "Strict, sans-I/O CloudEvents for Rust: typed extensions, receiver profiles, protocol bindings as pure functions and Subscriptions API filters; no_std"
+documentation = "https://docs.rs/cloudevents-kit"
+repository = "https://github.com/hupe1980/cloudevents-kit"
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+keywords = ["cloudevents", "events", "event-driven", "webhooks", "no-std"]
+categories = ["encoding", "network-programming", "no-std"]
+include = ["/src", "/README.md", "/CHANGELOG.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+
+[dependencies]
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
