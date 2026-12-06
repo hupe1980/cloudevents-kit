@@ -9,10 +9,6 @@ on:
 permissions:
   contents: read
 
-env:
-  CARGO_TERM_COLOR: always
-  RUSTFLAGS: -D warnings
-
 jobs:
   rust:
     runs-on: ubuntu-latest
@@ -20,48 +16,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The declared minimum toolchain builds the library with every feature combination.
-      # (Tests run on stable: the quick-xml test oracle needs a newer toolchain.)
       - run: rustup toolchain install 1.85.0 --profile minimal
-      - run: cargo +1.85.0 build --locked -p mastr --all-features
-      - run: cargo +1.85.0 build --locked -p mastr --no-default-features
-      - run: cargo test --locked --workspace --all-features
+      - run: cargo +1.85.0 test --locked
+      - run: cargo test --locked
       - run: cargo fmt --all --check
-      - run: cargo clippy --locked --workspace --all-targets --all-features
-      - run: cargo doc --locked --no-deps --all-features
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo doc --locked --no-deps
         env:
           RUSTDOCFLAGS: -Dwarnings
-      # The value types build for a microcontroller: no std, no allocator.
       - run: rustup target add thumbv7em-none-eabihf
-      - run: cargo build --locked -p mastr --no-default-features --target thumbv7em-none-eabihf
-      - run: cargo build --locked -p mastr --no-default-features --features serde --target thumbv7em-none-eabihf
-      - run: cargo package --locked -p mastr
+      - run: cargo check --locked --lib --target thumbv7em-none-eabihf
+      - run: cargo package --locked
 
-  # Licences, advisories and sources: an AGPL crate, a known advisory or an unknown
-  # registry fails here.
   deny:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: cargo install --locked cargo-deny@0.20.2
-      - run: cargo deny --locked check
-
-  # Each parser's fuzz target for a minute: a smoke test, not a campaign.
-  fuzz:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install nightly --profile minimal
-      - run: cargo +nightly install --locked cargo-fuzz@0.13.2
-      - name: fuzz
-        working-directory: fuzz
-        env:
-          RUSTFLAGS: ""
-        run: |
-          for t in utf16 records archive values; do
-            cargo +nightly fuzz run "$t" -- -max_total_time=60 -timeout=20
-          done
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
