@@ -1,0 +1,14 @@
+{
+  "data":{ EVENT_DATA },
+  "datacontenttype": "application/json; charset=utf-8",
+  "id": "MESSAGE_ID",
+  "source": "//cloudaudit.googleapis.com/projects/PROJECT_ID/logs/data_access",
+  "specversion": "1.0",
+  "type": "google.cloud.audit.log.v1.written",
+  "time": "EVENT_GENERATION_TIME",
+  "dataschema": "https://googleapis.github.io/google-cloudevents/jsonschema/google/events/cloud/audit/v1/LogEntryData.json",
+  "methodName": "jobservice.jobcompleted",
+  "resourceName": "projects/my-project/jobs/bqjob_r3ac45813612fa2d6_0000017d591922c9_1",
+  "serviceName": "bigquery.googleapis.com",
+  "subject": "bigquery.googleapis.com/projects/my-project/jobs/bqjob_r3ac45813612fa2d6_0000017d591922c9_1"
+}

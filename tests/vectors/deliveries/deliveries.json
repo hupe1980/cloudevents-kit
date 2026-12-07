@@ -1,5 +1,5 @@
 {
- "description": "Deliveries as the platforms document them, copied verbatim (the files here, the headers and bodies below). expect: `read` or the refusal code; filled: the same delivery with the placeholders replaced, which must read. Collected 2026-12-07.",
+ "description": "Deliveries as the platforms document them, copied verbatim (the files here, the headers and bodies below). expect: `read` or the refusal code; filled: the same delivery with the placeholders replaced, which must read. Collected 2026-12-07. Not here: Knative event-display output (a log, not a delivery) and the Event Grid web hook header lines (tests/webhook.rs covers the handshake).",
  "cases": [
   {
    "name": "Event Grid: BlobCreated in the CloudEvents schema",
@@ -332,6 +332,181 @@
    ],
    "file": "knative-jobsink.json",
    "expect": "read"
+  },
+  {
+   "name": "Event Grid: dead-letter event",
+   "platform": "azure-event-grid",
+   "source": "https://learn.microsoft.com/en-us/azure/event-grid/delivery-and-retry",
+   "license": "Microsoft Learn: CC-BY-4.0 text, MIT code",
+   "mode": "structured",
+   "headers": [
+    [
+     "Content-Type",
+     "application/cloudevents+json; charset=utf-8"
+    ]
+   ],
+   "file": "azure-dead-letter.json",
+   "expect": "malformed",
+   "note": "A trailing comma, and no `specversion`."
+  },
+  {
+   "name": "Eventarc: Cloud Audit Logs, binary mode",
+   "platform": "google-eventarc",
+   "source": "https://docs.cloud.google.com/eventarc/docs/cloudevents",
+   "license": "Google Cloud documentation: CC-BY-4.0, code samples Apache-2.0",
+   "mode": "binary",
+   "headers": [
+    [
+     "ce-specversion",
+     "1.0"
+    ],
+    [
+     "ce-type",
+     "google.cloud.audit.log.v1.written"
+    ],
+    [
+     "ce-source",
+     "//SERVICE_NAME/projects/PROJECT_ID"
+    ],
+    [
+     "ce-id",
+     "MESSAGE_ID"
+    ],
+    [
+     "ce-time",
+     "PUBLISH_TIME"
+    ],
+    [
+     "Content-Type",
+     "application/json; charset=utf-8"
+    ],
+    [
+     "Content-Length",
+     "CONTENT_LENGTH"
+    ]
+   ],
+   "body": "",
+   "expect": "invalid-attribute",
+   "attribute": "time",
+   "note": "Headers only; `PUBLISH_TIME` is a placeholder.",
+   "filled": {
+    "PUBLISH_TIME": "2026-12-07T10:00:00Z",
+    "CONTENT_LENGTH": "0"
+   }
+  },
+  {
+   "name": "Eventarc to Workflows: Cloud Audit Logs",
+   "platform": "google-eventarc",
+   "source": "https://docs.cloud.google.com/eventarc/docs/workflows/cloudevents",
+   "license": "Google Cloud documentation: CC-BY-4.0, code samples Apache-2.0",
+   "mode": "structured",
+   "headers": [
+    [
+     "Content-Type",
+     "application/cloudevents+json; charset=utf-8"
+    ]
+   ],
+   "file": "google-workflows-audit-log.json",
+   "expect": "malformed",
+   "note": "`{ EVENT_DATA }` is not JSON; `methodName`, `resourceName`, `serviceName` would be refused next as invalid names."
+  },
+  {
+   "name": "Dapr: publishing your own CloudEvent",
+   "platform": "dapr",
+   "source": "https://docs.dapr.io/developing-applications/building-blocks/pubsub/pubsub-cloudevents/",
+   "license": "dapr/docs: Apache-2.0",
+   "mode": "structured",
+   "headers": [
+    [
+     "Content-Type",
+     "application/cloudevents+json"
+    ]
+   ],
+   "file": "dapr-own-cloudevent.json",
+   "expect": "read",
+   "note": "`datacontenttype` says the data is a CloudEvent; it is plain JSON, which reads as JSON data."
+  },
+  {
+   "name": "Azure Web PubSub: connected event, binary mode",
+   "platform": "azure-web-pubsub",
+   "source": "https://learn.microsoft.com/en-us/azure/azure-web-pubsub/reference-cloud-events",
+   "license": "Microsoft Learn: CC-BY-4.0 text, MIT code",
+   "mode": "binary",
+   "headers": [
+    [
+     "Host",
+     "xxxxxx"
+    ],
+    [
+     "WebHook-Request-Origin",
+     "xxx.webpubsub.azure.com"
+    ],
+    [
+     "Content-Type",
+     "application/json; charset=utf-8"
+    ],
+    [
+     "Content-Length",
+     "nnnn"
+    ],
+    [
+     "ce-specversion",
+     "1.0"
+    ],
+    [
+     "ce-type",
+     "azure.webpubsub.sys.connected"
+    ],
+    [
+     "ce-source",
+     "/hubs/{hub}/client/{connectionId}"
+    ],
+    [
+     "ce-id",
+     "{eventId}"
+    ],
+    [
+     "ce-time",
+     "2021-01-01T00:00:00Z"
+    ],
+    [
+     "ce-signature",
+     "sha256={connection-id-hash-primary},sha256={connection-id-hash-secondary}"
+    ],
+    [
+     "ce-userId",
+     "{userId}"
+    ],
+    [
+     "ce-connectionId",
+     "{connectionId}"
+    ],
+    [
+     "ce-hub",
+     "{hub}"
+    ],
+    [
+     "ce-eventName",
+     "connected"
+    ],
+    [
+     "ce-subprotocol",
+     "abc"
+    ],
+    [
+     "ce-connectionState",
+     "eyJrZXkiOiJhIn0="
+    ]
+   ],
+   "body": "{}\n",
+   "expect": "invalid-attribute",
+   "attribute": "source",
+   "note": "Placeholders with braces in `ce-source`. Header names are case-insensitive, so `ce-userId` is the extension `userid`.",
+   "filled": {
+    "{hub}": "chat",
+    "{connectionId}": "c1",
+    "{eventId}": "e1"
+   }
   }
  ]
 }
