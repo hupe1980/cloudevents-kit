@@ -23,6 +23,14 @@ q = "Can it filter events like a broker?"
 a = "Yes. filter::Filters parses the Subscriptions API dialects exact, prefix, suffix, all, any, not and sql. An invalid filter is refused when parsed, never treated as match-all."
 
 [[extra.faq]]
+q = "How do I tell a subscriber which filter is invalid?"
+a = "A refusal from inside a filter list is Refusal::InFilter: path is a JSON Pointer to the failing filter or entry (/1/any/0), and the wrapped refusal says why. A shape error carries a FilterProblem whose code() is stable, so a service can answer in its users' language at /filters{path}."
+
+[[extra.faq]]
+q = "Does it read what Azure Event Grid, Google Eventarc, Dapr and Knative deliver?"
+a = "Yes. The deliveries each platform documents are test vectors, copied verbatim with their sources. Examples that print placeholders, such as {subscription-id} in an Event Grid source, are refused as printed and read once filled in."
+
+[[extra.faq]]
 q = "Does it support CloudEvents SQL (CESQL)?"
 a = "Yes, CESQL v1.0 with every built-in function, as the sql filter dialect (Knative's cesql key is read too) and as sql::Expression, which returns the value and the first error. Every case of the CESQL TCK passes. A filter matches only when the expression is true without an error."
 

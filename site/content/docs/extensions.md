@@ -31,8 +31,10 @@ extension is read with `event.extension(name)`, which returns the
 
 ## Tracing and correlation
 
-`traceparent` is returned as sent: hand it to your OpenTelemetry propagator. It is the
-trace that started the chain of events, not the current HTTP request's.
+`traceparent()` returns the value as sent when it is a W3C Trace Context `traceparent`,
+and `None` when it is not: Trace Context says to ignore a malformed one and start a new
+trace. Hand it to your OpenTelemetry propagator. It is the trace that started the chain
+of events, not the current HTTP request's.
 
 `caused_by(&cause)` links an event to the one that caused it: `causationid` becomes the
 cause's `id`, and `correlationid` continues the cause's chain, or starts it at the cause's

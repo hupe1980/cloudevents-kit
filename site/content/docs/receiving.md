@@ -185,3 +185,42 @@ a [profile](@/docs/extensions.md#profiles) and answer:
 
 Refusals are safe to log as they are: `Display` escapes control and non-ASCII
 characters, cuts long values at 120 characters and never quotes event data.
+
+## One profile per event type
+
+A catalogue of event types becomes one `const Profile` per entry: the `type`, the
+`dataschema` that goes with it, the attributes it requires and its classification. Pick
+the profile by `type`, check it, then decode the data into the entry's struct:
+
+{% <rust> %}
+```rust
+# #[cfg(feature = "json")] {
+use cloudevents_kit::{Data, Event, Profile};
+
+#[derive(serde::Serialize, serde::Deserialize, PartialEq, Debug)]
+struct Reported { kwh: u32 }
+
+const REPORTED: Profile = Profile::new()
+    .require(&["subject", "time", "partitionkey", "dataschema"])
+    .allow(&[
+        ("type", &["com.example.meter.reported"]),
+        ("dataschema", &["https://schemas.example.com/meter/reported/v1"]),
+    ]);
+
+let event = Event::builder("1", "/meters", "com.example.meter.reported")
+    .subject("meter-7")
+    .time("2026-12-07T09:00:00Z")
+    .partitionkey("site-1")
+    .dataschema("https://schemas.example.com/meter/reported/v1")
+    .data(Data::json(&Reported { kwh: 12 })?)
+    .build()?;
+
+REPORTED.check(&event)?;
+assert_eq!(event.data_as::<Reported>()?, Reported { kwh: 12 });
+# }
+# Ok::<(), cloudevents_kit::Refusal>(())
+```
+{% </rust> %}
+
+Rules across attributes, such as a minimum classification level per type, stay in your
+code after `check`.

@@ -27,7 +27,7 @@ type: [`Refusal`](https://docs.rs/cloudevents-kit/latest/cloudevents_kit/enum.Re
 | `unknown-value` | `Unknown` | a value a profile does not list | a `type` outside the allowlist, an unknown `dataregulation` |
 | `unsolicited-batch` | `Batch` | a batch where one event was expected | a batch sent to `http::read`, or to `kafka::read` |
 | `too-large` | `TooLarge` | an input above a `Limits` bound, which names the limit | a body over 1 MiB, a 300-byte `id` |
-| `invalid-filter` | `InvalidFilter` | a filter that is not well-formed | `{"exact": {"type": ""}}`, `{"all": []}`, `{"sql": 1}` |
+| `invalid-filter` | `InvalidFilter` | a filter that is not well-formed; `problem` says how, with its own stable code | `{"exact": {"type": ""}}`, `{"all": []}`, `{"sql": 1}` |
 | `invalid-expression` | `InvalidExpression` | a CloudEvents SQL expression that does not parse, or a `sql` filter calling an unknown function; carries the byte offset | `type = 'a' AND`, `type LIKE subject`, `a OR b AND c`, `NOPE(type)` in a filter |
 | `unsupported-dialect` | `UnsupportedDialect` | a filter dialect this crate does not evaluate | an extension dialect |
 
@@ -49,6 +49,11 @@ assert_eq!(
 # }
 ```
 {% </rust> %}
+
+A refusal from inside a filter document is `InFilter { path, refusal }`, with `path` a
+JSON Pointer to the place, such as `/1/any`. Both wrappers pass `code()` and
+`attribute()` through, and `cause()` returns the refusal they wrap. See
+[Filters](@/docs/filters.md#invalid-filters-are-refused) for every `FilterProblem`.
 
 `Refusal` is `#[non_exhaustive]`: match on `code()` for stable handling, or on the
 variants with a `_` arm.

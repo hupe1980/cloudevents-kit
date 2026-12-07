@@ -1,0 +1,337 @@
+{
+ "description": "Deliveries as the platforms document them, copied verbatim (the files here, the headers and bodies below). expect: `read` or the refusal code; filled: the same delivery with the placeholders replaced, which must read. Collected 2026-12-07.",
+ "cases": [
+  {
+   "name": "Event Grid: BlobCreated in the CloudEvents schema",
+   "platform": "azure-event-grid",
+   "source": "https://learn.microsoft.com/en-us/azure/event-grid/cloud-event-schema",
+   "license": "Microsoft Learn: CC-BY-4.0 text, MIT code",
+   "mode": "structured",
+   "headers": [
+    [
+     "Content-Type",
+     "application/cloudevents+json; charset=utf-8"
+    ]
+   ],
+   "file": "azure-blobcreated.json",
+   "expect": "invalid-attribute",
+   "attribute": "source",
+   "note": "`{subscription-id}` and friends are placeholders; braces are not URI characters [RFC 3986 §2]. The page names the content type in prose.",
+   "filled": {
+    "{subscription-id}": "00000000-0000-0000-0000-000000000000",
+    "{resource-group}": "rg",
+    "{storage-account}": "acct"
+   }
+  },
+  {
+   "name": "Event Grid: BlobCreated as a batch",
+   "platform": "azure-event-grid",
+   "source": "https://learn.microsoft.com/en-us/azure/event-grid/event-schema-blob-storage",
+   "license": "Microsoft Learn: CC-BY-4.0 text, MIT code",
+   "mode": "batch",
+   "headers": [
+    [
+     "Content-Type",
+     "application/cloudevents-batch+json; charset=utf-8"
+    ]
+   ],
+   "file": "azure-blobcreated-batch.json",
+   "expect": "invalid-attribute",
+   "attribute": "source",
+   "note": "The same placeholders.",
+   "filled": {
+    "{subscription-id}": "00000000-0000-0000-0000-000000000000",
+    "{resource-group}": "rg",
+    "{storage-account}": "acct"
+   }
+  },
+  {
+   "name": "Event Grid: BlobTierChanged",
+   "platform": "azure-event-grid",
+   "source": "https://learn.microsoft.com/en-us/azure/event-grid/event-schema-blob-storage",
+   "license": "Microsoft Learn: CC-BY-4.0 text, MIT code",
+   "mode": "structured",
+   "headers": [
+    [
+     "Content-Type",
+     "application/cloudevents+json; charset=utf-8"
+    ]
+   ],
+   "file": "azure-blobtierchanged.json",
+   "expect": "invalid-attribute",
+   "attribute": "source",
+   "note": "The same placeholder; tabs and trailing spaces are JSON whitespace.",
+   "filled": {
+    "{subscription-id}": "00000000-0000-0000-0000-000000000000",
+    "{resource-group}": "rg",
+    "{storage-account}": "acct"
+   }
+  },
+  {
+   "name": "Event Grid: delivery and retry example",
+   "platform": "azure-event-grid",
+   "source": "https://learn.microsoft.com/en-us/azure/event-grid/delivery-and-retry",
+   "license": "Microsoft Learn: CC-BY-4.0 text, MIT code",
+   "mode": "structured",
+   "headers": [
+    [
+     "Content-Type",
+     "application/cloudevents+json; charset=utf-8"
+    ]
+   ],
+   "file": "azure-delivery-retry.json",
+   "expect": "missing-attribute",
+   "attribute": "specversion",
+   "note": "The example has no `specversion`."
+  },
+  {
+   "name": "Event Grid on Kubernetes: batch publish",
+   "platform": "azure-event-grid",
+   "source": "https://learn.microsoft.com/en-us/azure/event-grid/kubernetes/create-topic-subscription",
+   "license": "Microsoft Learn: CC-BY-4.0 text, MIT code",
+   "mode": "batch",
+   "headers": [
+    [
+     "Content-Type",
+     "application/cloudevents-batch+json"
+    ]
+   ],
+   "file": "azure-kubernetes-batch.json",
+   "expect": "invalid-name",
+   "attribute": "dataSchema",
+   "note": "`dataSchema` is camelCase; attribute names are a-z0-9 [CE §Naming Conventions]."
+  },
+  {
+   "name": "Eventarc: Pub/Sub message published, binary mode",
+   "platform": "google-eventarc",
+   "source": "https://docs.cloud.google.com/eventarc/docs/cloudevents",
+   "license": "Google Cloud documentation: CC-BY-4.0, code samples Apache-2.0",
+   "mode": "binary",
+   "headers": [
+    [
+     "ce-specversion",
+     "1.0"
+    ],
+    [
+     "ce-type",
+     "google.cloud.pubsub.topic.v1.messagePublished"
+    ],
+    [
+     "ce-source",
+     "//pubsub.googleapis.com/TOPIC"
+    ],
+    [
+     "ce-id",
+     "MESSAGE_ID"
+    ],
+    [
+     "ce-time",
+     "PUBLISH_TIME"
+    ],
+    [
+     "Content-Type",
+     "application/json; charset=utf-8"
+    ],
+    [
+     "Content-Length",
+     "CONTENT_LENGTH"
+    ]
+   ],
+   "body": "",
+   "expect": "invalid-attribute",
+   "attribute": "time",
+   "note": "Headers only; `PUBLISH_TIME` is a placeholder for an RFC 3339 time.",
+   "filled": {
+    "PUBLISH_TIME": "2026-12-07T10:00:00.123Z",
+    "CONTENT_LENGTH": "0"
+   }
+  },
+  {
+   "name": "google-cloudevents: Cloud Storage object finalized",
+   "platform": "google-eventarc",
+   "source": "https://github.com/googleapis/google-cloudevents/blob/main/examples/structured/storage/StorageObjectDataWorkflows.json",
+   "license": "googleapis/google-cloudevents: Apache-2.0",
+   "mode": "structured",
+   "headers": [
+    [
+     "Content-Type",
+     "application/cloudevents+json; charset=utf-8"
+    ]
+   ],
+   "file": "google-storage-finalized.json",
+   "expect": "read"
+  },
+  {
+   "name": "google-cloudevents: Pub/Sub message published",
+   "platform": "google-eventarc",
+   "source": "https://github.com/googleapis/google-cloudevents/blob/main/examples/structured/pubsub/MessagePublishedData.json",
+   "license": "googleapis/google-cloudevents: Apache-2.0",
+   "mode": "structured",
+   "headers": [
+    [
+     "Content-Type",
+     "application/cloudevents+json; charset=utf-8"
+    ]
+   ],
+   "file": "google-pubsub-published.json",
+   "expect": "read"
+  },
+  {
+   "name": "Eventarc to Workflows: Cloud Storage",
+   "platform": "google-eventarc",
+   "source": "https://docs.cloud.google.com/eventarc/docs/workflows/cloudevents",
+   "license": "Google Cloud documentation: CC-BY-4.0, code samples Apache-2.0",
+   "mode": "structured",
+   "headers": [
+    [
+     "Content-Type",
+     "application/cloudevents+json; charset=utf-8"
+    ]
+   ],
+   "file": "google-workflows-storage.json",
+   "expect": "malformed",
+   "note": "`{ EVENT_DATA }` stands for the data; the page shows a shape, not JSON."
+  },
+  {
+   "name": "Dapr: generated envelope",
+   "platform": "dapr",
+   "source": "https://docs.dapr.io/developing-applications/building-blocks/pubsub/pubsub-cloudevents/",
+   "license": "dapr/docs: Apache-2.0",
+   "mode": "structured",
+   "headers": [
+    [
+     "Content-Type",
+     "application/cloudevents+json; charset=utf-8"
+    ]
+   ],
+   "file": "dapr-envelope.json",
+   "expect": "read"
+  },
+  {
+   "name": "Dapr: XML data",
+   "platform": "dapr",
+   "source": "https://docs.dapr.io/developing-applications/building-blocks/pubsub/pubsub-cloudevents/",
+   "license": "dapr/docs: Apache-2.0",
+   "mode": "structured",
+   "headers": [
+    [
+     "Content-Type",
+     "application/cloudevents+json; charset=utf-8"
+    ]
+   ],
+   "file": "dapr-xml.json",
+   "expect": "read"
+  },
+  {
+   "name": "Dapr: publish with ce_ headers over HTTP",
+   "platform": "dapr",
+   "source": "https://docs.dapr.io/reference/api/pubsub_api/",
+   "license": "dapr/docs: Apache-2.0",
+   "mode": "binary",
+   "headers": [
+    [
+     "Content-Type",
+     "application/octet-stream"
+    ],
+    [
+     "ce_specversion",
+     "1.0"
+    ],
+    [
+     "ce_type",
+     "com.example.deathstar.status.changed"
+    ],
+    [
+     "ce_source",
+     "urn:example:/deathstar"
+    ],
+    [
+     "ce_id",
+     "3a58b9b8-24d2-4f62-84f4-6177c2fe0633"
+    ]
+   ],
+   "body_hex": "01020304",
+   "expect": "not-a-cloudevent",
+   "note": "A request to the Dapr sidecar's own API: `ce_` is Kafka's prefix; the HTTP binding's is `ce-` [HTTP §3.1.3]."
+  },
+  {
+   "name": "Knative: binary event to the broker",
+   "platform": "knative",
+   "source": "https://knative.dev/docs/eventing/features/sender-identity/",
+   "license": "knative/docs: CC-BY-4.0 documentation, Apache-2.0 code",
+   "mode": "binary",
+   "headers": [
+    [
+     "Content-Type",
+     "application/json"
+    ],
+    [
+     "Ce-Id",
+     "1"
+    ],
+    [
+     "Ce-Source",
+     "cloud-event-example"
+    ],
+    [
+     "Ce-Type",
+     "myCloudEventGreeting"
+    ],
+    [
+     "Ce-Specversion",
+     "1.0"
+    ]
+   ],
+   "body": "{\"name\": \"unauthenticated\"}",
+   "expect": "read",
+   "note": "From a curl trace; header names as sent, `Ce-`."
+  },
+  {
+   "name": "Knative JobSink: binary request",
+   "platform": "knative",
+   "source": "https://knative.dev/docs/eventing/sinks/job-sink/",
+   "license": "knative/docs: CC-BY-4.0 documentation, Apache-2.0 code",
+   "mode": "binary",
+   "headers": [
+    [
+     "content-type",
+     "application/json"
+    ],
+    [
+     "ce-specversion",
+     "1.0"
+    ],
+    [
+     "ce-source",
+     "my/curl/command"
+    ],
+    [
+     "ce-type",
+     "my.demo.event"
+    ],
+    [
+     "ce-id",
+     "123"
+    ]
+   ],
+   "body": "{\"details\":\"JobSinkDemo\"}",
+   "expect": "read",
+   "same_as": "knative-jobsink.json"
+  },
+  {
+   "name": "Knative JobSink: the event as the job sees it",
+   "platform": "knative",
+   "source": "https://knative.dev/docs/eventing/sinks/job-sink/",
+   "license": "knative/docs: CC-BY-4.0 documentation, Apache-2.0 code",
+   "mode": "structured",
+   "headers": [
+    [
+     "Content-Type",
+     "application/cloudevents+json; charset=utf-8"
+    ]
+   ],
+   "file": "knative-jobsink.json",
+   "expect": "read"
+  }
+ ]
+}

@@ -1,99 +1,100 @@
-//! Deliveries shaped after the examples each platform documents (Azure Event Grid,
-//! Google Eventarc, Dapr pub/sub, Knative brokers), with the placeholders replaced by
-//! well-formed values. Every one must read: a refusal here is a bug, or a tolerance to
-//! decide on and document.
+//! Deliveries as Azure Event Grid, Google Eventarc, Dapr and Knative document them,
+//! copied verbatim into `tests/vectors/deliveries/` with their sources. Each one reads,
+//! or is refused with the code the manifest names; where the documentation prints
+//! placeholders, the same delivery with them filled in must read.
 #![cfg(feature = "json")]
 
-use cloudevents_kit::{Value, http};
+use cloudevents_kit::{Event, Refusal, Value, http};
+use serde_json::Value as J;
+
+fn dir() -> String {
+    format!("{}/tests/vectors/deliveries", env!("CARGO_MANIFEST_DIR"))
+}
+
+fn read(case: &J, fill: Option<&serde_json::Map<String, J>>) -> Result<Vec<Event>, Refusal> {
+    let replace = |s: &str| {
+        fill.into_iter().flatten().fold(s.to_string(), |s, (k, v)| s.replace(k, v.as_str().unwrap()))
+    };
+    let headers: Vec<(String, String)> = case["headers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|h| (h[0].as_str().unwrap().to_string(), replace(h[1].as_str().unwrap())))
+        .collect();
+    let body: Vec<u8> = if let Some(file) = case["file"].as_str() {
+        replace(&std::fs::read_to_string(format!("{}/{file}", dir())).unwrap()).into_bytes()
+    } else if let Some(hex) = case["body_hex"].as_str() {
+        (0..hex.len()).step_by(2).map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap()).collect()
+    } else {
+        replace(case["body"].as_str().unwrap()).into_bytes()
+    };
+    if case["mode"] == "batch" {
+        http::read_batch(&headers, &body)
+    } else {
+        http::read(&headers, &body).map(|e| vec![e])
+    }
+}
 
 #[test]
-fn azure_event_grid_structured_and_batch() {
-    let one = br#"{
-        "specversion": "1.0",
-        "type": "Microsoft.Storage.BlobCreated",
-        "source": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.Storage/storageAccounts/acct",
-        "id": "831e1650-001e-001b-66ab-eeb76e069631",
-        "time": "2017-06-26T18:41:00.9584103Z",
-        "subject": "/blobServices/default/containers/c/blobs/new-file.txt",
-        "data": {"api": "PutBlockList", "contentType": "text/plain", "contentLength": 524288,
-                 "url": "https://acct.blob.core.windows.net/c/new-file.txt"}
-    }"#;
-    let e = http::read(&[("Content-Type", "application/cloudevents+json; charset=utf-8")], one).unwrap();
-    assert_eq!(e.time().unwrap().subsec_nanos(), 958_410_300);
-    let batch = [&b"["[..], one, b",", one, b"]"].concat();
-    let events =
-        http::read_batch(&[("Content-Type", "application/cloudevents-batch+json; charset=utf-8")], &batch)
+fn documented_deliveries() {
+    let manifest: J =
+        serde_json::from_str(&std::fs::read_to_string(format!("{}/deliveries.json", dir())).unwrap())
             .unwrap();
-    assert_eq!(events.len(), 2);
+    let mut failures = Vec::new();
+    for case in manifest["cases"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let want = case["expect"].as_str().unwrap();
+        match (read(case, None), want) {
+            (Ok(_), "read") => {}
+            (Err(r), code) if r.code() == code => {
+                if let Some(attr) = case["attribute"].as_str() {
+                    if r.attribute() != Some(attr) {
+                        failures
+                            .push(format!("{name}: refused about {:?}, expected {attr}: {r}", r.attribute()));
+                    }
+                }
+            }
+            (got, _) => failures.push(format!("{name}: expected {want}, got {:?}", got.map(|_| "read"))),
+        }
+        if let Some(fill) = case["filled"].as_object() {
+            if let Err(r) = read(case, Some(fill)) {
+                failures.push(format!("{name}, placeholders filled: {r}"));
+            }
+        }
+        if let Some(file) = case["same_as"].as_str() {
+            let structured = J::Object(
+                [
+                    ("headers", serde_json::json!([["Content-Type", "application/cloudevents+json"]])),
+                    ("file", J::from(file)),
+                ]
+                .into_iter()
+                .map(|(k, v)| (k.to_string(), v))
+                .collect(),
+            );
+            if read(case, None).ok() != read(&structured, None).ok() {
+                failures.push(format!("{name}: differs from {file}"));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
 }
 
 #[test]
-fn google_eventarc_binary_with_audit_log_extensions() {
-    let headers = [
-        ("ce-id", "1096434104173400"),
-        ("ce-source", "//cloudaudit.googleapis.com/projects/my-project/logs/activity"),
-        ("ce-specversion", "1.0"),
-        ("ce-type", "google.cloud.audit.log.v1.written"),
-        ("ce-time", "2022-03-16T20:20:43.123456789Z"),
-        ("ce-subject", "storage.googleapis.com/projects/_/buckets/my-bucket/objects/file.txt"),
-        ("ce-methodname", "storage.objects.create"),
-        ("ce-servicename", "storage.googleapis.com"),
-        ("ce-resourcename", "projects/_/buckets/my-bucket/objects/file.txt"),
-        ("ce-recordedtime", "2022-03-16T20:20:43.456Z"),
-        (
-            "ce-dataschema",
-            "https://googleapis.github.io/google-cloudevents/jsonschema/google/events/cloud/audit/v1/LogEntryData.json",
-        ),
-        ("Content-Type", "application/json; charset=utf-8"),
-        ("traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"),
-    ];
-    let e = http::read(&headers, br#"{"protoPayload":{"methodName":"storage.objects.create"}}"#).unwrap();
-    assert_eq!(e.source(), "//cloudaudit.googleapis.com/projects/my-project/logs/activity");
-    assert_eq!(e.extension("methodname"), Some(&Value::String("storage.objects.create".into())));
-    // A plain `traceparent` HTTP header is W3C Trace Context for the request, not an attribute.
-    assert_eq!(e.traceparent(), None);
-}
-
-#[test]
-fn dapr_pubsub_structured() {
-    let body = br#"{
-        "specversion": "1.0",
-        "type": "com.dapr.event.sent",
-        "source": "checkout",
-        "id": "5929aaac-a5e2-4ca1-859c-edfe73f11565",
-        "datacontenttype": "application/json",
-        "data": {"orderId": 1},
-        "topic": "orders",
-        "pubsubname": "order-pub-sub",
-        "traceid": "00-113ad9c4e42b27583ae98ba698d54255-e3743e35ff56f219-01",
-        "traceparent": "00-113ad9c4e42b27583ae98ba698d54255-e3743e35ff56f219-01",
-        "tracestate": "",
-        "time": "2026-12-06T09:30:00Z"
-    }"#;
-    let r = http::read(&[("content-type", "application/cloudevents+json")], body);
-    // Dapr sends an empty `tracestate`; an empty String is valid, so it reads.
-    let e = r.unwrap();
-    assert_eq!(e.tracestate(), Some(""));
-    assert_eq!(e.extension("pubsubname"), Some(&Value::String("order-pub-sub".into())));
-}
-
-#[test]
-fn knative_broker_binary() {
-    let headers = [
-        ("Ce-Id", "dfa5b8d6-5c4f-4f9e-9a3b-2f1b2c3d4e5f"),
-        ("Ce-Source", "https://knative.dev/eventing/samples/heartbeat"),
-        ("Ce-Specversion", "1.0"),
-        ("Ce-Type", "dev.knative.eventing.samples.heartbeat"),
-        ("Ce-Time", "2026-12-06T09:30:00.123456Z"),
-        ("Ce-Knativearrivaltime", "2026-12-06T09:30:00.2Z"),
-        ("Ce-Beats", "true"),
-        ("Ce-Heart", "yes"),
-        ("Ce-The", "42"),
-        ("Content-Type", "application/json"),
-    ];
-    let e = http::read(&headers, br#"{"id":1,"label":""}"#).unwrap();
+fn what_the_platforms_add_reads_as_extensions() {
+    let read = |file: &str| {
+        let body = std::fs::read(format!("{}/{file}", dir())).unwrap();
+        http::read(&[("Content-Type", "application/cloudevents+json")], &body).unwrap()
+    };
+    let dapr = read("dapr-envelope.json");
+    assert_eq!(dapr.extension("pubsubname"), Some(&Value::String("order_pub_sub".into())));
+    assert_eq!(dapr.traceparent(), Some("00-113ad9c4e42b27583ae98ba698d54255-e3743e35ff56f219-01"));
+    assert_eq!(dapr.tracestate(), Some(""));
+    let xml = read("dapr-xml.json");
     assert_eq!(
-        e.extension("knativearrivaltime").map(ToString::to_string).as_deref(),
-        Some("2026-12-06T09:30:00.2Z")
+        xml.data().unwrap().as_str(),
+        Some("<note><to></to><from>user2</from><message>Order</message></note>")
     );
+    let storage = read("google-storage-finalized.json");
+    assert_eq!(storage.extension("bucket"), Some(&Value::String("sample-bucket".into())));
+    assert_eq!(storage.time().unwrap().subsec_nanos(), 279_744_000);
 }

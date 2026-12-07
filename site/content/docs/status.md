@@ -34,7 +34,9 @@ From the 1.0.3 working draft, the crate adopts rules that tighten 1.0.2 compatib
 ## Tested against
 
 - Every example in the CloudEvents 1.0.2 documents the crate implements.
-- Deliveries shaped after Azure Event Grid, Google Eventarc, Dapr and Knative examples.
+- The deliveries Azure Event Grid, Google Eventarc, Dapr and Knative document, verbatim:
+  each reads, or is refused for a stated reason (a placeholder, a missing `specversion`,
+  a camelCase name, `ce_` headers over HTTP).
 - The official JSON Schema.
 - Knative Eventing's Subscriptions API and CESQL filter tests, and the whole CESQL v1.0
   TCK.

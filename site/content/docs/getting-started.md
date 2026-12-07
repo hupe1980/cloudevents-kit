@@ -11,11 +11,11 @@ modes and bindings first.
 
 ```toml
 [dependencies]
-cloudevents-kit = "0.1"
+cloudevents-kit = "0.2"
 # Take an axum or hyper `&http::HeaderMap` as it is:
-# cloudevents-kit = { version = "0.1", features = ["http"] }
+# cloudevents-kit = { version = "0.2", features = ["http"] }
 # No std, no dependencies (binary mode on HTTP and Kafka only):
-# cloudevents-kit = { version = "0.1", default-features = false }
+# cloudevents-kit = { version = "0.2", default-features = false }
 ```
 
 | Feature | Default | Adds | Dependencies |

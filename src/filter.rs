@@ -23,7 +23,9 @@
 //!
 //! An invalid filter is refused when it is parsed or built, never skipped: a
 //! subscription with a filter it cannot evaluate would match more than it asked for.
-//! (Knative Eventing skips such filters; see the vectors for each difference.)
+//! (Knative Eventing skips such filters; see the vectors for each difference.) A refusal
+//! from a parsed document is [`Refusal::InFilter`], with a JSON Pointer to the failing
+//! filter; a shape error carries a [`FilterProblem`] with a stable code.
 //!
 //! ```
 //! # fn main() -> Result<(), cloudevents_kit::Refusal> {
@@ -77,10 +79,10 @@ enum Node {
 
 fn entry(name: &str, value: &str) -> Result<(Box<str>, Box<str>), Refusal> {
     if !is_valid_attribute_name(name) {
-        return Err(Refusal::InvalidFilter { reason: "an attribute name must be a valid CloudEvents name" });
+        return Err(FilterProblem::AttributeName.into());
     }
     if value.is_empty() {
-        return Err(Refusal::InvalidFilter { reason: "a value MUST NOT be empty" });
+        return Err(FilterProblem::EmptyValue.into());
     }
     Ok((name.into(), value.into()))
 }
@@ -98,10 +100,91 @@ fn sql_filter(expression: Expression) -> Result<Filter, Refusal> {
 
 fn non_empty(filters: impl IntoIterator<Item = Filter>) -> Result<Vec<Filter>, Refusal> {
     let v: Vec<Filter> = filters.into_iter().collect();
-    if v.is_empty() {
-        Err(Refusal::InvalidFilter { reason: "`all` and `any` MUST have at least one filter" })
-    } else {
-        Ok(v)
+    if v.is_empty() { Err(FilterProblem::EmptyComposite.into()) } else { Ok(v) }
+}
+
+/// What is wrong with a filter's shape [SUB §3.2.4], inside
+/// [`Refusal::InvalidFilter`].
+///
+/// [`code`](FilterProblem::code) is stable: a key for a translated message. `Display`
+/// is the English sentence. Where the refusal came from a parsed document,
+/// [`Refusal::InFilter`] says where.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum FilterProblem {
+    /// The document is not JSON.
+    NotJson,
+    /// The filter list is not an array.
+    NotAList,
+    /// A filter is not a JSON object.
+    NotAnObject,
+    /// A filter has no dialect, or more than one.
+    DialectCount,
+    /// The body of `exact`, `prefix` or `suffix` is not an object.
+    EntriesNotAnObject,
+    /// `exact`, `prefix` or `suffix` has no entry.
+    NoEntries,
+    /// An attribute name that is not `a-z0-9` [CE §Naming Conventions].
+    AttributeName,
+    /// An empty value in `exact`, `prefix` or `suffix`.
+    EmptyValue,
+    /// A value in `exact`, `prefix` or `suffix` that is not a string.
+    ValueNotAString,
+    /// The body of `all` or `any` is not an array.
+    CompositeNotAList,
+    /// `all` or `any` with no filter.
+    EmptyComposite,
+    /// The body of `sql` is not a string.
+    SqlNotAString,
+}
+
+impl FilterProblem {
+    /// A stable kebab-case code: `not-json`, `not-a-list`, `not-an-object`,
+    /// `dialect-count`, `entries-not-an-object`, `no-entries`, `attribute-name`,
+    /// `empty-value`, `value-not-a-string`, `composite-not-a-list`, `empty-composite`,
+    /// `sql-not-a-string`.
+    pub fn code(self) -> &'static str {
+        match self {
+            FilterProblem::NotJson => "not-json",
+            FilterProblem::NotAList => "not-a-list",
+            FilterProblem::NotAnObject => "not-an-object",
+            FilterProblem::DialectCount => "dialect-count",
+            FilterProblem::EntriesNotAnObject => "entries-not-an-object",
+            FilterProblem::NoEntries => "no-entries",
+            FilterProblem::AttributeName => "attribute-name",
+            FilterProblem::EmptyValue => "empty-value",
+            FilterProblem::ValueNotAString => "value-not-a-string",
+            FilterProblem::CompositeNotAList => "composite-not-a-list",
+            FilterProblem::EmptyComposite => "empty-composite",
+            FilterProblem::SqlNotAString => "sql-not-a-string",
+        }
+    }
+}
+
+impl fmt::Display for FilterProblem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            FilterProblem::NotJson => "the document is not valid JSON",
+            FilterProblem::NotAList => "`filters` MUST be an array",
+            FilterProblem::NotAnObject => "a filter MUST be a JSON object",
+            FilterProblem::DialectCount => "a filter MUST have exactly one dialect",
+            FilterProblem::EntriesNotAnObject => "`exact`, `prefix` and `suffix` MUST be JSON objects",
+            FilterProblem::NoEntries => "`exact`, `prefix` and `suffix` MUST have at least one entry",
+            FilterProblem::AttributeName => {
+                "an attribute name MUST be a-z and 0-9 only [CE §Naming Conventions]"
+            }
+            FilterProblem::EmptyValue => "a value MUST NOT be empty",
+            FilterProblem::ValueNotAString => "a value MUST be a string",
+            FilterProblem::CompositeNotAList => "`all` and `any` MUST be arrays",
+            FilterProblem::EmptyComposite => "`all` and `any` MUST have at least one filter",
+            FilterProblem::SqlNotAString => "`sql` MUST be a string",
+        })
+    }
+}
+
+impl From<FilterProblem> for Refusal {
+    fn from(problem: FilterProblem) -> Self {
+        Refusal::InvalidFilter { problem }
     }
 }
 
@@ -167,6 +250,39 @@ impl Filter {
     /// that does not exist or with the wrong number of arguments.
     pub fn sql(expression: &str) -> Result<Filter, Refusal> {
         sql_filter(Expression::parse(expression)?)
+    }
+
+    /// Parses one filter object, with [`Limits::DEFAULT`] (feature `json`).
+    ///
+    /// ```
+    /// # #[cfg(feature = "json")] {
+    /// use cloudevents_kit::{Refusal, filter::{Filter, FilterProblem}};
+    ///
+    /// assert!(Filter::parse(r#"{"prefix": {"type": "com.example."}}"#).is_ok());
+    /// let refusal = Filter::parse(r#"{"not": {"any": []}}"#).unwrap_err();
+    /// let Refusal::InFilter { path, refusal } = &refusal else { panic!() };
+    /// assert_eq!(&**path, "/not/any");
+    /// assert_eq!(**refusal, Refusal::InvalidFilter { problem: FilterProblem::EmptyComposite });
+    /// # }
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// As [`Filters::parse`], with the path relative to the object.
+    #[cfg(feature = "json")]
+    pub fn parse(json: &str) -> Result<Filter, Refusal> {
+        Self::parse_with(&Limits::DEFAULT, json)
+    }
+
+    /// [`parse`](Filter::parse) with `limits`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Filters::parse`].
+    #[cfg(feature = "json")]
+    pub fn parse_with(limits: &Limits, json: &str) -> Result<Filter, Refusal> {
+        let value: serde_json::Value = serde_json::from_str(json).map_err(|_| FilterProblem::NotJson)?;
+        parse_filter(limits, &value, 0, &mut 0).map_err(located)
     }
 
     /// Whether `event` matches. The simple dialects allocate nothing and take time linear
@@ -257,6 +373,9 @@ impl Filters {
 
     /// Parses a JSON array of filters, with [`Limits::DEFAULT`] (feature `json`).
     ///
+    /// A refusal from inside the list is [`Refusal::InFilter`], whose `path` is a JSON
+    /// Pointer (RFC 6901) to the place in the document, such as `/1/any/0`.
+    ///
     /// # Errors
     ///
     /// [`Refusal::InvalidFilter`] for an invalid filter or invalid JSON,
@@ -276,18 +395,23 @@ impl Filters {
     /// As [`parse`](Filters::parse).
     #[cfg(feature = "json")]
     pub fn parse_with(limits: &Limits, json: &str) -> Result<Filters, Refusal> {
-        let value: serde_json::Value = serde_json::from_str(json)
-            .map_err(|_| Refusal::InvalidFilter { reason: "the filter list is not valid JSON" })?;
+        let value: serde_json::Value = serde_json::from_str(json).map_err(|_| FilterProblem::NotJson)?;
         Self::from_json_value(limits, &value)
     }
 
     #[cfg(feature = "json")]
     fn from_json_value(limits: &Limits, value: &serde_json::Value) -> Result<Filters, Refusal> {
         let serde_json::Value::Array(items) = value else {
-            return Err(Refusal::InvalidFilter { reason: "`filters` MUST be an array" });
+            return Err(FilterProblem::NotAList.into());
         };
         let mut nodes = 0;
-        items.iter().map(|v| parse_filter(limits, v, 0, &mut nodes)).collect::<Result<_, _>>().map(Filters)
+        items
+            .iter()
+            .enumerate()
+            .map(|(i, v)| parse_filter(limits, v, 0, &mut nodes).map_err(within(i)))
+            .collect::<Result<_, _>>()
+            .map(Filters)
+            .map_err(located)
     }
 
     /// Whether `event` matches every filter.
@@ -339,73 +463,111 @@ impl fmt::Display for Filters {
     }
 }
 
+/// A refusal and the path to it, innermost segment first (each level pushes its own on
+/// the way out, so the success path never builds one).
+#[cfg(feature = "json")]
+type Located = (Vec<String>, Refusal);
+
+#[cfg(feature = "json")]
+fn here(refusal: impl Into<Refusal>) -> Located {
+    (Vec::new(), refusal.into())
+}
+
+/// Prepends `segment` (a key or an index) to the path, escaped for JSON Pointer.
+#[cfg(feature = "json")]
+fn within(segment: impl fmt::Display) -> impl FnOnce(Located) -> Located {
+    move |(mut path, refusal)| {
+        let raw = alloc::format!("{segment}");
+        path.push(raw.replace('~', "~0").replace('/', "~1"));
+        (path, refusal)
+    }
+}
+
+/// The refusal, wrapped in [`Refusal::InFilter`] when it is not about the document itself.
+#[cfg(feature = "json")]
+fn located((path, refusal): Located) -> Refusal {
+    if path.is_empty() {
+        return refusal;
+    }
+    let mut pointer = String::new();
+    for segment in path.iter().rev() {
+        pointer.push('/');
+        pointer.push_str(segment);
+    }
+    Refusal::InFilter { path: pointer.into(), refusal: Box::new(refusal) }
+}
+
 #[cfg(feature = "json")]
 fn parse_filter(
     limits: &Limits,
     v: &serde_json::Value,
     depth: usize,
     nodes: &mut usize,
-) -> Result<Filter, Refusal> {
+) -> Result<Filter, Located> {
     use serde_json::Value as J;
     *nodes += 1;
     if *nodes > limits.filter_nodes {
-        return Err(Refusal::too_large("filter_nodes", limits.filter_nodes, *nodes));
+        return Err(here(Refusal::too_large("filter_nodes", limits.filter_nodes, *nodes)));
     }
     if depth >= limits.filter_depth {
-        return Err(Refusal::too_large("filter_depth", limits.filter_depth, depth + 1));
+        return Err(here(Refusal::too_large("filter_depth", limits.filter_depth, depth + 1)));
     }
     let J::Object(obj) = v else {
-        return Err(Refusal::InvalidFilter { reason: "a filter MUST be a JSON object" });
+        return Err(here(FilterProblem::NotAnObject));
     };
     let mut it = obj.iter();
     let (Some((dialect, body)), None) = (it.next(), it.next()) else {
-        return Err(Refusal::InvalidFilter { reason: "a filter MUST have exactly one dialect" });
+        return Err(here(FilterProblem::DialectCount));
     };
-    let entries = |body: &J, nodes: &mut usize| -> Result<Entries, Refusal> {
+    let entries = |body: &J, nodes: &mut usize| -> Result<Entries, Located> {
         let J::Object(map) = body else {
-            return Err(Refusal::InvalidFilter { reason: "`exact`, `prefix` and `suffix` take an object" });
+            return Err(here(FilterProblem::EntriesNotAnObject));
         };
         if map.is_empty() {
-            return Err(Refusal::InvalidFilter {
-                reason: "`exact`, `prefix` and `suffix` MUST have at least one entry",
-            });
+            return Err(here(FilterProblem::NoEntries));
         }
         let mut out = Vec::with_capacity(map.len());
         for (name, value) in map {
             *nodes += 1;
             if *nodes > limits.filter_nodes {
-                return Err(Refusal::too_large("filter_nodes", limits.filter_nodes, *nodes));
+                return Err(here(Refusal::too_large("filter_nodes", limits.filter_nodes, *nodes)));
             }
             let J::String(value) = value else {
-                return Err(Refusal::InvalidFilter { reason: "a value MUST be a string" });
+                return Err(within(name)(here(FilterProblem::ValueNotAString)));
             };
-            out.push(entry(name, value)?);
+            out.push(entry(name, value).map_err(|r| within(name)(here(r)))?);
         }
         Ok(out)
     };
-    let list = |body: &J, nodes: &mut usize| -> Result<Vec<Filter>, Refusal> {
+    let list = |body: &J, nodes: &mut usize| -> Result<Vec<Filter>, Located> {
         let J::Array(items) = body else {
-            return Err(Refusal::InvalidFilter { reason: "`all` and `any` take an array" });
+            return Err(here(FilterProblem::CompositeNotAList));
         };
-        non_empty(
-            items.iter().map(|i| parse_filter(limits, i, depth + 1, nodes)).collect::<Result<Vec<_>, _>>()?,
-        )
+        let filters = items
+            .iter()
+            .enumerate()
+            .map(|(i, f)| parse_filter(limits, f, depth + 1, nodes).map_err(within(i)))
+            .collect::<Result<Vec<_>, _>>()?;
+        non_empty(filters).map_err(here)
     };
-    Ok(Filter(match dialect.as_str() {
-        "exact" => Node::Exact(entries(body, nodes)?),
-        "prefix" => Node::Prefix(entries(body, nodes)?),
-        "suffix" => Node::Suffix(entries(body, nodes)?),
-        "all" => Node::All(list(body, nodes)?),
-        "any" => Node::Any(list(body, nodes)?),
-        "not" => Node::Not(Box::new(parse_filter(limits, body, depth + 1, nodes)?)),
+    let node = match dialect.as_str() {
+        "exact" => entries(body, nodes).map(Node::Exact),
+        "prefix" => entries(body, nodes).map(Node::Prefix),
+        "suffix" => entries(body, nodes).map(Node::Suffix),
+        "all" => list(body, nodes).map(Node::All),
+        "any" => list(body, nodes).map(Node::Any),
+        "not" => parse_filter(limits, body, depth + 1, nodes).map(|f| Node::Not(Box::new(f))),
         "sql" | "cesql" => {
             let J::String(text) = body else {
-                return Err(Refusal::InvalidFilter { reason: "`sql` takes a string" });
+                return Err(within(dialect)(here(FilterProblem::SqlNotAString)));
             };
-            return sql_filter(Expression::parse_in(limits, text, depth, nodes)?);
+            return Expression::parse_in(limits, text, depth, nodes)
+                .and_then(sql_filter)
+                .map_err(|r| within(dialect)(here(r)));
         }
-        other => return Err(Refusal::UnsupportedDialect { dialect: other.into() }),
-    }))
+        other => return Err(here(Refusal::UnsupportedDialect { dialect: other.into() })),
+    };
+    node.map(Filter).map_err(within(dialect))
 }
 
 #[cfg(feature = "json")]
@@ -420,7 +582,7 @@ impl<'de> serde::Deserialize<'de> for Filters {
 impl<'de> serde::Deserialize<'de> for Filter {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let value = serde_json::Value::deserialize(d)?;
-        parse_filter(&Limits::DEFAULT, &value, 0, &mut 0).map_err(serde::de::Error::custom)
+        parse_filter(&Limits::DEFAULT, &value, 0, &mut 0).map_err(|e| serde::de::Error::custom(located(e)))
     }
 }
 

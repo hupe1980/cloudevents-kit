@@ -130,3 +130,45 @@ fn integer_extension_is_typed_on_every_binding() {
     assert_eq!(back.extension("n"), Some(&Value::String("42".into())));
     assert_eq!(back, e);
 }
+
+/// `serde_json`'s `RawValue` marker nested past the depth limit [RUSTSEC-2026-0650].
+fn rustsec_2026_0650(layers: usize) -> String {
+    let mut nested = "1".to_string();
+    for _ in 0..layers {
+        let text = format!("{}{nested}{}", "[".repeat(120), "]".repeat(120))
+            .replace('\\', "\\u005c")
+            .replace('"', "\\u0022");
+        nested = format!(r#"{{"$serde_json::private::RawValue":"{text}"}}"#);
+    }
+    nested
+}
+
+#[test]
+fn rustsec_2026_0650_a_filter_list_cannot_overflow_the_stack() {
+    use cloudevents_kit::filter::Filter;
+    let payload = rustsec_2026_0650(400);
+    assert!(Filters::parse(&format!("[{payload}]")).is_err());
+    assert!(Filter::parse(&payload).is_err());
+    assert!(serde_json::from_str::<Filters>(&format!("[{payload}]")).is_err());
+}
+
+#[test]
+fn rustsec_2026_0650_event_data_cannot_overflow_the_stack() {
+    let body = format!(
+        r#"{{"specversion":"1.0","id":"1","source":"/s","type":"t","data":{}}}"#,
+        rustsec_2026_0650(200)
+    );
+    if let Ok(e) = json::from_slice(body.as_bytes()) {
+        assert!(e.data_as::<serde_json::Value>().is_err());
+    }
+    assert!(serde_json::from_str::<Event>(&body).is_err());
+}
+
+#[test]
+fn rustsec_2026_0649_raw_value_from_a_map_is_read_again() {
+    let smuggled = r#"{"specversion":"1.0","id":"1","source":"/s","type":"t"},"x":1"#;
+    let value = serde_json::json!({ "$serde_json::private::RawValue": smuggled });
+    assert!(serde_json::from_value::<Event>(value).is_err());
+    let value = serde_json::json!({ "specversion": "1.0", "id": "1", "source": "/s", "type": "t" });
+    assert_eq!(serde_json::from_value::<Event>(value).unwrap().id(), "1");
+}

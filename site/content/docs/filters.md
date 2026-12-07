@@ -150,34 +150,67 @@ assert!(!Filter::exact("type", "COM.example.reading")?.matches(&event)); // case
 ## Invalid filters are refused
 
 A subscription whose filter cannot be evaluated would receive more than it asked for. So
-an invalid filter is refused when it is parsed or built, never skipped:
+an invalid filter is refused when it is parsed or built, never skipped.
 
-| Filter | Refusal |
-|---|---|
-| an empty value: `{"exact": {"type": ""}}` | `invalid-filter` |
-| a name that is not `a-z0-9`: `{"exact": {"Type": "x"}}` | `invalid-filter` |
-| a value that is not a string: `{"exact": {"n": 1}}` | `invalid-filter` |
-| no entries, or an empty `all` or `any`: `{"exact": {}}`, `{"all": []}` | `invalid-filter` |
-| two dialects in one object, or none: `{}` | `invalid-filter` |
-| `not` with a list, `all` without one, a filter that is not an object | `invalid-filter` |
-| `filters` that is not an array, or invalid JSON | `invalid-filter` |
-| a `sql` expression that does not parse: `type = 'a' AND` | `invalid-expression`, with the byte offset |
-| a `sql` call to an unknown function, or with the wrong number of arguments | `invalid-expression`, at the call |
-| any other dialect, such as an extension URI | `unsupported-dialect` |
-| deeper than `filter_depth` or larger than `filter_nodes` | `too-large` |
+A refusal from inside a list is `Refusal::InFilter`: a JSON Pointer to the place in the
+document, and the refusal it wraps. `code()` is the wrapped refusal's code, and `cause()`
+returns the wrapped refusal. A shape error is `InvalidFilter { problem }`: its
+`FilterProblem` has a stable `code()`, which can serve as a translation key.
+
+| Filter | `cause()` | `problem.code()` |
+|---|---|---|
+| invalid JSON | `invalid-filter` | `not-json` |
+| `filters` that is not an array | `invalid-filter` | `not-a-list` |
+| a filter that is not an object: `"x"`, `{"not": []}` | `invalid-filter` | `not-an-object` |
+| two dialects in one object, or none: `{}` | `invalid-filter` | `dialect-count` |
+| `{"exact": []}` | `invalid-filter` | `entries-not-an-object` |
+| `{"exact": {}}` | `invalid-filter` | `no-entries` |
+| a name that is not `a-z0-9`: `{"exact": {"Type": "x"}}` | `invalid-filter` | `attribute-name` |
+| `{"exact": {"type": ""}}` | `invalid-filter` | `empty-value` |
+| `{"exact": {"n": 1}}` | `invalid-filter` | `value-not-a-string` |
+| `{"all": {}}` | `invalid-filter` | `composite-not-a-list` |
+| `{"all": []}`, `{"any": []}` | `invalid-filter` | `empty-composite` |
+| `{"sql": true}` | `invalid-filter` | `sql-not-a-string` |
+| a `sql` expression that does not parse, or calls an unknown function | `invalid-expression`, with the byte offset | |
+| any other dialect, such as an extension URI | `unsupported-dialect` | |
+| deeper than `filter_depth` or larger than `filter_nodes` | `too-large` | |
 
 {% <rust> %}
 ```rust
 # #[cfg(feature = "json")] {
-use cloudevents_kit::filter::Filters;
+use cloudevents_kit::{Refusal, filter::{FilterProblem, Filters}};
 
-let refusal = Filters::parse(r#"[{"sql": "type = 'a' AND"}]"#).unwrap_err();
-assert_eq!(refusal.code(), "invalid-expression");
-assert_eq!(refusal.to_string(), "invalid CloudEvents SQL expression at byte 14: expected an expression [CESQL §2.1]");
-assert_eq!(Filters::parse(r#"[{"exact": {"type": ""}}]"#).unwrap_err().code(), "invalid-filter");
+let refusal = Filters::parse(r#"[{"prefix": {"type": "com.example."}}, {"any": []}]"#).unwrap_err();
+assert_eq!(refusal.to_string(),
+    "filter at `/1/any`: invalid filter: `all` and `any` MUST have at least one filter [SUB §3.2.4]");
+if let Refusal::InFilter { path, refusal } = &refusal {
+    // Answer at `/filters{path}`, in your users' language.
+    assert_eq!(&**path, "/1/any");
+    assert_eq!(**refusal, Refusal::InvalidFilter { problem: FilterProblem::EmptyComposite });
+}
+let sql = Filters::parse(r#"[{"sql": "type = 'a' AND"}]"#).unwrap_err();
+assert_eq!(sql.code(), "invalid-expression");
+assert!(matches!(sql.cause(), Refusal::InvalidExpression { position: 14, .. }));
 # }
 ```
 {% </rust> %}
+
+`Filter::parse` reads one filter object; its paths are relative to that object.
+
+## Type patterns
+
+Patterns such as `de.ems.*` map onto the dialects:
+
+| Pattern | Filter |
+|---|---|
+| `com.example.*` | `{"prefix": {"type": "com.example."}}` |
+| `*.created` | `{"suffix": {"type": ".created"}}` |
+| `com.*.created` | `{"sql": "type LIKE 'com.%.created'"}` |
+| `com.example.order.?` | `{"sql": "type LIKE 'com.example.order._'"}` |
+
+`LIKE` matches `%` against any run of characters and `_` against exactly one; escape a
+literal `%` or `_` with `\` (any other `\` is itself). `all` of a `prefix` and a `suffix` also matches
+`com.created`, where the two overlap on the dot. `LIKE` does not.
 
 ## Compared with Knative Eventing
 

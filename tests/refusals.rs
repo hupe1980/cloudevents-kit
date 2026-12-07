@@ -351,9 +351,6 @@ fn builder() {
         Some("subject"),
     );
     // W3C Trace Context: a receiver ignores a traceparent it cannot parse and starts a
-    // new trace, so the event is not refused for it; the value passes through as sent.
-    assert_eq!(
-        r(Event::builder("1", "/s", "t").traceparent("00-xyz")).unwrap().traceparent(),
-        Some("00-xyz")
-    );
+    // new trace, so the event is not refused for it, and `traceparent()` is `None`.
+    assert_eq!(r(Event::builder("1", "/s", "t").traceparent("00-xyz")).unwrap().traceparent(), None);
 }

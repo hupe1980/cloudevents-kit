@@ -3,6 +3,8 @@
 use alloc::boxed::Box;
 use core::fmt;
 
+use crate::filter::FilterProblem;
+
 /// Why an event, a batch, a build, a profile check or a filter was refused.
 ///
 /// Every variant names what was wrong and, through [`code`](Refusal::code), maps onto a
@@ -77,8 +79,16 @@ pub enum Refusal {
     },
     /// A filter that is not well-formed [SUB §3.2.4].
     InvalidFilter {
-        /// What was wrong.
-        reason: &'static str,
+        /// What was wrong: a stable code and an English sentence.
+        problem: FilterProblem,
+    },
+    /// A refusal from inside a parsed filter document, and where it is.
+    InFilter {
+        /// A JSON Pointer (RFC 6901) into the document: `/1/any/0`, `/0/exact/Type`,
+        /// `/2/sql`. Relative to the object for [`Filter::parse`](crate::filter::Filter::parse).
+        path: Box<str>,
+        /// Why it was refused.
+        refusal: Box<Refusal>,
     },
     /// A CloudEvents SQL expression that does not parse [CESQL §2]: a syntax error, an
     /// integer literal outside 32 bits, a `LIKE` pattern that is not a string literal.
@@ -101,7 +111,8 @@ impl Refusal {
     /// A stable kebab-case code: `not-a-cloudevent`, `malformed`, `missing-attribute`,
     /// `invalid-attribute`, `invalid-name`, `duplicate-attribute`, `unsupported-version`,
     /// `unknown-value`, `unsolicited-batch`, `too-large`, `invalid-filter`,
-    /// `invalid-expression`, `unsupported-dialect`. A refusal inside a batch has the code of its cause.
+    /// `invalid-expression`, `unsupported-dialect`. A refusal inside a batch or a filter
+    /// document has the code of its [`cause`](Refusal::cause).
     pub fn code(&self) -> &'static str {
         match self {
             Refusal::NotACloudEvent => "not-a-cloudevent",
@@ -113,7 +124,7 @@ impl Refusal {
             Refusal::Unsupported { .. } => "unsupported-version",
             Refusal::Unknown { .. } => "unknown-value",
             Refusal::Batch => "unsolicited-batch",
-            Refusal::InBatch { refusal, .. } => refusal.code(),
+            Refusal::InBatch { refusal, .. } | Refusal::InFilter { refusal, .. } => refusal.code(),
             Refusal::TooLarge { .. } => "too-large",
             Refusal::InvalidFilter { .. } => "invalid-filter",
             Refusal::InvalidExpression { .. } => "invalid-expression",
@@ -130,8 +141,17 @@ impl Refusal {
             | Refusal::Unknown { attribute, .. } => Some(attribute),
             Refusal::InvalidName { name } => Some(name),
             Refusal::Unsupported { .. } => Some("specversion"),
-            Refusal::InBatch { refusal, .. } => refusal.attribute(),
+            Refusal::InBatch { refusal, .. } | Refusal::InFilter { refusal, .. } => refusal.attribute(),
             _ => None,
+        }
+    }
+
+    /// The refusal itself, or for [`InBatch`](Refusal::InBatch) and
+    /// [`InFilter`](Refusal::InFilter) the refusal they wrap.
+    pub fn cause(&self) -> &Refusal {
+        match self {
+            Refusal::InBatch { refusal, .. } | Refusal::InFilter { refusal, .. } => refusal.cause(),
+            other => other,
         }
     }
 
@@ -198,7 +218,8 @@ impl fmt::Display for Refusal {
             Refusal::TooLarge { limit, max, actual } => {
                 write!(f, "{limit} is {actual}, above the limit of {max}")
             }
-            Refusal::InvalidFilter { reason } => write!(f, "invalid filter: {reason} [SUB §3.2.4]"),
+            Refusal::InvalidFilter { problem } => write!(f, "invalid filter: {problem} [SUB §3.2.4]"),
+            Refusal::InFilter { path, refusal } => write!(f, "filter at `{}`: {refusal}", Escaped(path)),
             Refusal::InvalidExpression { position, reason } => {
                 write!(f, "invalid CloudEvents SQL expression at byte {position}: {reason}")
             }

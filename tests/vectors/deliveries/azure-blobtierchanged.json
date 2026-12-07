@@ -1,0 +1,23 @@
+{
+	"source": "/subscriptions/{subscription-id}/resourceGroups/Storage/providers/Microsoft.Storage/storageAccounts/my-storage-account",
+	"subject": "/blobServices/default/containers/testcontainer/blobs/Auto.jpg",
+	"type": "Microsoft.Storage.BlobTierChanged",
+	"time": "2021-05-04T15:00:00.8350154Z",  
+	"id": "0fdefc06-b01e-0034-39f6-4016610696f6",
+	"data": {
+		"api": "SetBlobTier",
+		"clientRequestId": "68be434c-1a0d-432f-9cd7-1db90bff83d7",
+		"requestId": "0fdefc06-b01e-0034-39f6-401661000000",
+		"contentType": "image/jpeg",
+		"contentLength": 105891,
+		"blobType": "BlockBlob",
+		"accessTier": "Archive",
+		"previousTier": "Cool",
+		"url": "https://my-storage-account.blob.core.windows.net/testcontainer/Auto.jpg",
+		"sequencer": "000000000000000000000000000089A4000000000018d6ea",
+		"storageDiagnostics": {
+			"batchId": "3418f7a9-7006-0014-00f6-406dc6000000"
+		}
+	},
+  "specversion": "1.0"
+}

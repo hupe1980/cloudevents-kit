@@ -1,0 +1,10 @@
+{
+  "data":{ EVENT_DATA },
+  "datacontenttype": "application/json",
+  "id": "MESSAGE_ID",
+  "source": "//storage.googleapis.com/projects/_/buckets/BUCKET_NAME",
+  "specversion": "1.0",
+  "type": "google.cloud.storage.object.v1.finalized",
+  "time": "EVENT_GENERATION_TIME",
+  "subject": "objects/my-file.txt"
+}

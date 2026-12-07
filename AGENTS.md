@@ -58,7 +58,8 @@ Run `cargo fmt` after any scripted edit.
 | `src/ext.rs`, `src/profile.rs` | extension accessors, receiver profiles |
 | `src/filter.rs`, `src/sql/` | Subscriptions API filters; CloudEvents SQL (lexer, parser, functions) |
 | `tests/vectors/filters/`, `tests/vectors/cesql/` | filter vectors (Knative's suite, the CESQL TCK's recreations, ours); the CESQL v1.0 TCK |
-| `tests/regressions.rs` | bugs found in peer SDKs, named after the public issue |
+| `tests/vectors/deliveries/` | what Event Grid, Eventarc, Dapr and Knative document, verbatim, with sources and the expected result |
+| `tests/regressions.rs` | bugs found in peer SDKs and advisories, named after the public issue |
 | `oracles/` | differential and property tests; `oracles/expected.md` lists every known difference from `cloudevents-sdk` |
 
 ## Traps

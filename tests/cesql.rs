@@ -306,13 +306,13 @@ fn sql_counts_toward_the_filter_limits() {
     assert!(Filters::parse_with(&limits, ok).is_ok());
     let deep = r#"[{"not": {"not": {"sql": "NOT NOT TRUE"}}}]"#;
     assert!(matches!(
-        Filters::parse_with(&limits, deep),
-        Err(Refusal::TooLarge { limit: "filter_depth", .. })
+        Filters::parse_with(&limits, deep).unwrap_err().cause(),
+        Refusal::TooLarge { limit: "filter_depth", .. }
     ));
     let limits = Limits { filter_nodes: 5, ..Limits::DEFAULT };
     let wide = r#"[{"exact": {"id": "1", "type": "t"}}, {"sql": "1 IN (1, 2)"}]"#;
     assert!(matches!(
-        Filters::parse_with(&limits, wide),
-        Err(Refusal::TooLarge { limit: "filter_nodes", .. })
+        Filters::parse_with(&limits, wide).unwrap_err().cause(),
+        Refusal::TooLarge { limit: "filter_nodes", .. }
     ));
 }

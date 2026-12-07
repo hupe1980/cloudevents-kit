@@ -147,10 +147,12 @@ impl Event {
         self.text("partitionkey")
     }
 
-    /// `traceparent` [EXT distributed-tracing], as sent: hand it to your OpenTelemetry
-    /// propagator. It is what the sender wrote, not proof of anything.
+    /// `traceparent` [EXT distributed-tracing], as sent, when it is a W3C Trace Context
+    /// `traceparent`: hand it to your OpenTelemetry propagator. `None` for one that is not:
+    /// Trace Context says to ignore it and start a new trace; `extension("traceparent")`
+    /// still has the text. A well-formed value is what the sender wrote, not proof of anything.
     pub fn traceparent(&self) -> Option<&str> {
-        self.text("traceparent")
+        self.text("traceparent").filter(|s| is_traceparent(s))
     }
 
     /// `tracestate` [EXT distributed-tracing], as sent.
@@ -269,6 +271,30 @@ impl Event {
     }
 }
 
+/// W3C Trace Context §3.2: `version-traceid-parentid-flags` in lowercase hex; the ids
+/// not all zero; version `ff` invalid; version `00` exactly 55 bytes, a later version at
+/// least 55 and continued with `-`.
+fn is_traceparent(s: &str) -> bool {
+    let b = s.as_bytes();
+    let hex = |r: Option<&[u8]>| r.is_some_and(|r| r.iter().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f')));
+    let zero = |r: Option<&[u8]>| r.is_none_or(|r| r.iter().all(|&c| c == b'0'));
+    let dashes = [2, 35, 52].iter().all(|&i| b.get(i) == Some(&b'-'));
+    let (version, trace, parent, flags) = (b.get(0..2), b.get(3..35), b.get(36..52), b.get(53..55));
+    let length = match version {
+        Some(b"00") => b.len() == 55,
+        Some(b"ff") => false,
+        _ => b.len() == 55 || b.get(55) == Some(&b'-'),
+    };
+    dashes
+        && length
+        && hex(version)
+        && hex(trace)
+        && hex(parent)
+        && hex(flags)
+        && !zero(trace)
+        && !zero(parent)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -333,17 +359,42 @@ mod tests {
     }
 
     #[test]
+    fn traceparent_is_w3c_or_none() {
+        let t = |v: &str| ev().traceparent(v).build().unwrap().traceparent().is_some();
+        let ok = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
+        assert!(t(ok));
+        assert!(t("01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01-later"));
+        assert!(t("01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"));
+        for bad in [
+            "00-a-b-01",
+            "",
+            "00-4BF92F3577B34DA6A3CE929D0E0E4736-00f067aa0ba902b7-01",
+            "00-00000000000000000000000000000000-00f067aa0ba902b7-01",
+            "00-4bf92f3577b34da6a3ce929d0e0e4736-0000000000000000-01",
+            "ff-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+            "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01-x",
+            "01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01x",
+            "00_4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+            "0g-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+        ] {
+            assert!(!t(bad), "{bad}");
+        }
+        let e = ev().traceparent("00-xyz").build().unwrap();
+        assert_eq!(e.extension("traceparent"), Some(&Value::String("00-xyz".into())));
+    }
+
+    #[test]
     fn simple_accessors() {
         let e = ev()
             .partitionkey("p")
             .sequence("0001")
-            .traceparent("00-a-b-01")
+            .traceparent("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
             .dataref("/blob/1")
             .build()
             .unwrap();
         assert_eq!(e.partitionkey(), Some("p"));
         assert_eq!(e.sequence(), Some("0001"));
-        assert_eq!(e.traceparent(), Some("00-a-b-01"));
+        assert_eq!(e.traceparent(), Some("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"));
         assert_eq!(e.dataref(), Ok(Some("/blob/1")));
         assert!(ev().extension("dataref", "a b").build().unwrap().dataref().is_err());
         assert_eq!(ev().extension("partitionkey", 5).build().unwrap().partitionkey(), None);

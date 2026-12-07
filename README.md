@@ -11,7 +11,8 @@ refused with a stable code and a reason that cites the specification, and the co
 **[Documentation](https://hupe1980.github.io/cloudevents-kit/) · [API reference](https://docs.rs/cloudevents-kit)**
 
 > 🚧 **Experimental.** Checked against every example of the CloudEvents 1.0.2 documents,
-> the Knative Eventing filter suite, the CESQL TCK, the official JSON Schema and the
+> the Knative Eventing filter suite, the CESQL TCK, the official JSON Schema, the
+> deliveries Azure Event Grid, Google Eventarc, Dapr and Knative document, and the
 > `cloudevents-sdk` crate as a peer. The API may still change before 1.0.
 
 Receive an event, whatever mode the sender chose:
@@ -65,7 +66,7 @@ assert_eq!(refusal.attribute(), Some("time"));
 | **Kafka binding** | binary and structured mode, the record key from `partitionkey`, tombstones |
 | **Extensions** | typed accessors and setters for partitioning, distributed tracing, correlation, sequence, dataref, auth context, data classification and deprecation |
 | **Profiles** | what a receiver requires, as a `const`: attributes, allowed values, known classification levels and regulations; a missing or unknown one is refused by name |
-| **Filters** | the Subscriptions API dialects `exact`, `prefix`, `suffix`, `all`, `any`, `not` and `sql`: CloudEvents SQL v1.0, every TCK case passing, also as `sql::Expression` with the value and the error; an invalid filter is refused, never matched as "everything" |
+| **Filters** | the Subscriptions API dialects `exact`, `prefix`, `suffix`, `all`, `any`, `not` and `sql`: CloudEvents SQL v1.0, every TCK case passing, also as `sql::Expression` with the value and the error; an invalid filter is refused, never matched as "everything", with a JSON Pointer to it and a stable problem code |
 | **Limits** | event, batch, attribute and filter sizes bounded before anything is built, with documented defaults |
 | **Portability** | `no_std` + `alloc`, no dependencies without features; builds for Cortex-M and WebAssembly |
 
@@ -108,7 +109,11 @@ let billing = Filters::parse(r#"[{"prefix": {"type": "com.example.order."}},
 let large = Filters::parse(r#"[{"sql": "type LIKE 'com.example.order.%' AND amount > 100"}]"#)?;
 let event = Event::builder("1", "/shop", "com.example.order.placed").extension("amount", 250).build()?;
 assert!(billing.matches(&event) && large.matches(&event));
-assert!(Filters::parse(r#"[{"exact": {"type": ""}}]"#).is_err()); // never match-all
+
+// Never match-all: an invalid filter is refused, and the refusal says where.
+let refusal = Filters::parse(r#"[{"prefix": {"type": "a."}}, {"exact": {"type": ""}}]"#).unwrap_err();
+assert_eq!(refusal.to_string(),
+    "filter at `/1/exact/type`: invalid filter: a value MUST NOT be empty [SUB §3.2.4]");
 # }
 # Ok::<(), cloudevents_kit::Refusal>(())
 ```

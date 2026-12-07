@@ -25,7 +25,7 @@ dark_theme = "ayu-dark"
 [extra]
 repository = "https://github.com/hupe1980/cloudevents-kit"
 crate_name = "cloudevents-kit"
-version = "0.1.0"
+version = "0.2.0"
 crates_io = "https://crates.io/crates/cloudevents-kit"
 docs_rs = "https://docs.rs/cloudevents-kit"
 license = "MIT OR Apache-2.0"
