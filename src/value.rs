@@ -165,7 +165,8 @@ pub(crate) fn is_allowed_char(c: char) -> bool {
 
 /// The String type rule [CE §Type System].
 pub(crate) fn check_string(attribute: &str, s: &str) -> Result<(), Refusal> {
-    if s.chars().all(is_allowed_char) {
+    // Visible ASCII and space, the usual case, need no decoding.
+    if s.bytes().all(|b| (0x20..0x7f).contains(&b)) || s.chars().all(is_allowed_char) {
         Ok(())
     } else {
         Err(Refusal::invalid(

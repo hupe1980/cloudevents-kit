@@ -2,6 +2,9 @@
 title = "Profiles and extensions"
 description = "Typed accessors and setters for the documented CloudEvents extensions (partitioning, tracing, correlation, sequence, dataref, auth context, data classification, deprecation) and receiver profiles that require them."
 weight = 40
+
+[extra]
+seo_title = "CloudEvents extensions and receiver profiles in Rust"
 +++
 
 ## Extensions are attributes, accessors check them
@@ -11,6 +14,25 @@ at any time". So cloudevents-kit does not make them fields: every extension live
 event's attribute map, reading an event never fails on an extension's own rule, and a
 typed accessor checks the rule when you call it. A [profile](#profiles) makes an
 attribute mandatory.
+
+Writing is stricter than reading. A typed setter promises that its accessor reads the
+value back: `build()` refuses a `traceparent` that is not W3C Trace Context, `authid`
+without `authtype`, a malformed `dataregulation` list, a `dataref` that is not a
+URI-reference, a sunset before `deprecationfrom`. `extension(name, value)` checks only the
+value's type, as a reader does.
+
+{% <rust> %}
+```rust
+use cloudevents_kit::{Event, ext::is_traceparent};
+
+let refusal = Event::builder("1", "/s", "t").authid("billing").build().unwrap_err();
+assert_eq!((refusal.code(), refusal.attribute()), ("missing-attribute", Some("authtype")));
+
+// Before an event exists, with a span's context in hand:
+assert!(is_traceparent("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"));
+assert!(!is_traceparent("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7"));
+```
+{% </rust> %}
 
 | Extension | Setter on the builder | Accessor on `Event` |
 |---|---|---|
@@ -33,7 +55,8 @@ extension is read with `event.extension(name)`, which returns the
 
 `traceparent()` returns the value as sent when it is a W3C Trace Context `traceparent`,
 and `None` when it is not: Trace Context says to ignore a malformed one and start a new
-trace. Hand it to your OpenTelemetry propagator. It is the trace that started the chain
+trace. Hand it to your OpenTelemetry propagator. `ext::is_traceparent` is the same rule
+for a value you are about to write. It is the trace that started the chain
 of events, not the current HTTP request's.
 
 `caused_by(&cause)` links an event to the one that caused it: `causationid` becomes the

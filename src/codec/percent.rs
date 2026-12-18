@@ -57,6 +57,19 @@ pub(crate) fn decode(raw: &[u8]) -> Result<String, &'static str> {
     String::from_utf8(out).map_err(|_| "is not valid UTF-8 after percent-decoding [HTTP §3.1.3.2]")
 }
 
+/// [`decode`] taking ownership: a value with nothing to decode (no `%`, no quotes, no
+/// outer whitespace) becomes the `String` without a copy.
+pub(crate) fn decode_owned(raw: Vec<u8>) -> Result<String, &'static str> {
+    let plain = !raw.iter().any(|&b| b == b'%' || b == b'"')
+        && !matches!(raw.first(), Some(b' ' | b'\t'))
+        && !matches!(raw.last(), Some(b' ' | b'\t'));
+    if plain {
+        String::from_utf8(raw).map_err(|_| "is not valid UTF-8 after percent-decoding [HTTP §3.1.3.2]")
+    } else {
+        decode(&raw)
+    }
+}
+
 fn trim(mut b: &[u8]) -> &[u8] {
     while let [b' ' | b'\t', rest @ ..] = b {
         b = rest;
@@ -112,5 +125,8 @@ mod tests {
         assert!(decode(b"%4").is_err());
         assert!(decode(b"\"a\"b\"").is_err());
         assert!(decode(&[0xff]).is_err());
+        for raw in [&b"plain"[..], b" x ", b"%41", b"\"q\"", b"a\tb", &[0xff]] {
+            assert_eq!(decode_owned(raw.to_vec()), decode(raw), "{raw:?}");
+        }
     }
 }

@@ -2,6 +2,9 @@
 title = "Filters"
 description = "Subscriptions API filters in Rust: the exact, prefix, suffix, all, any, not and sql (CloudEvents SQL, CESQL) dialects, how missing and non-string attributes compare, why invalid filters are refused, differences from Knative Eventing, and limits."
 weight = 50
+
+[extra]
+seo_title = "CloudEvents Subscriptions API filters and CESQL in Rust"
 +++
 
 A subscription says which events it wants with a list of filters, as the CloudEvents

@@ -271,10 +271,21 @@ impl Event {
     }
 }
 
-/// W3C Trace Context §3.2: `version-traceid-parentid-flags` in lowercase hex; the ids
-/// not all zero; version `ff` invalid; version `00` exactly 55 bytes, a later version at
-/// least 55 and continued with `-`.
-fn is_traceparent(s: &str) -> bool {
+/// Whether `s` is a W3C Trace Context `traceparent` [W3C Trace Context §3.2]: the rule
+/// [`Event::traceparent`] reads by and [`EventBuilder::traceparent`](crate::EventBuilder::traceparent)
+/// writes by. Ask it before an event exists, with a span's context in hand.
+///
+/// `version-traceid-parentid-flags` in lower-case hex, ids not all zero, version `ff`
+/// invalid; version `00` exactly 55 bytes, a later version at least 55 and continued
+/// with `-`.
+///
+/// ```
+/// use cloudevents_kit::ext::is_traceparent;
+///
+/// assert!(is_traceparent("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"));
+/// assert!(!is_traceparent("00-4BF92F3577B34DA6A3CE929D0E0E4736-00f067aa0ba902b7-01"));
+/// ```
+pub fn is_traceparent(s: &str) -> bool {
     let b = s.as_bytes();
     let hex = |r: Option<&[u8]>| r.is_some_and(|r| r.iter().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f')));
     let zero = |r: Option<&[u8]>| r.is_none_or(|r| r.iter().all(|&c| c == b'0'));
@@ -314,10 +325,11 @@ mod tests {
         let e = ev().dataclassification("x").extension("dataregulation", " GDPR , HIPAA ").build().unwrap();
         assert_eq!(e.classification().unwrap().unwrap().regulations().collect::<Vec<_>>(), ["GDPR", "HIPAA"]);
         for bad in ["GDPR,", "GD PR", ",GDPR"] {
-            let e = ev().dataclassification("x").extension("dataregulation", bad).build().unwrap();
+            let e =
+                ev().extension("dataclassification", "x").extension("dataregulation", bad).build().unwrap();
             assert!(e.classification().is_err(), "{bad}");
         }
-        let e = ev().dataregulation(&["GDPR"]).build().unwrap();
+        let e = ev().extension("dataregulation", "GDPR").build().unwrap();
         assert!(matches!(e.classification(), Err(Refusal::Missing { .. })));
     }
 
@@ -327,7 +339,7 @@ mod tests {
         assert_eq!(e.auth().unwrap().unwrap().authtype, AuthType::Other("robot"));
         let e = ev().authtype("service_account").build().unwrap();
         assert_eq!(e.auth().unwrap().unwrap().authtype.as_str(), "service_account");
-        assert!(ev().authid("x").build().unwrap().auth().is_err());
+        assert!(ev().extension("authid", "x").build().unwrap().auth().is_err());
     }
 
     #[test]
@@ -343,7 +355,7 @@ mod tests {
         assert!(ev().extension("deprecated", false).build().unwrap().deprecation().is_err());
         assert!(ev().extension("deprecated", "true").build().unwrap().deprecation().unwrap().is_some());
         let backwards = ev()
-            .deprecated()
+            .extension("deprecated", true)
             .extension("deprecationfrom", "2026-06-01T00:00:00Z")
             .extension("deprecationsunset", "2026-01-01T00:00:00Z")
             .build()
@@ -360,7 +372,14 @@ mod tests {
 
     #[test]
     fn traceparent_is_w3c_or_none() {
-        let t = |v: &str| ev().traceparent(v).build().unwrap().traceparent().is_some();
+        // Read as a sender wrote it (`extension`), then asked; the predicate and the typed
+        // setter answer the same.
+        let t = |v: &str| {
+            let read = ev().extension("traceparent", v).build().unwrap().traceparent().is_some();
+            assert_eq!(read, is_traceparent(v), "{v}");
+            assert_eq!(read, ev().traceparent(v).build().is_ok(), "{v}");
+            read
+        };
         let ok = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
         assert!(t(ok));
         assert!(t("01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01-later"));
@@ -379,7 +398,7 @@ mod tests {
         ] {
             assert!(!t(bad), "{bad}");
         }
-        let e = ev().traceparent("00-xyz").build().unwrap();
+        let e = ev().extension("traceparent", "00-xyz").build().unwrap();
         assert_eq!(e.extension("traceparent"), Some(&Value::String("00-xyz".into())));
     }
 

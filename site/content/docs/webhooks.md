@@ -2,6 +2,9 @@
 title = "Web hooks"
 description = "Answer the CloudEvents web hook validation handshake that Azure Event Grid sends before delivering: OPTIONS, WebHook-Request-Origin and WebHook-Allowed-Origin."
 weight = 70
+
+[extra]
+seo_title = "CloudEvents HTTP web hook validation (Azure Event Grid) in Rust"
 +++
 
 Before a sender delivers events to a web hook, it may ask for permission: the

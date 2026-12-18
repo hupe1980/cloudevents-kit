@@ -15,6 +15,14 @@ q = "How do I send CloudEvents to Kafka?"
 a = "kafka::binary or kafka::structured turn an Event into a Record with key, headers and value for any Kafka client. The key is your choice: none, given bytes, or the event's partitionkey."
 
 [[extra.faq]]
+q = "How do I put a W3C traceparent on a CloudEvent?"
+a = "Call .traceparent(value) on the builder; build() refuses a value that is not W3C Trace Context, so a receiver never drops what you wrote. To check a span's context before an event exists, call ext::is_traceparent. On the receiving side, event.traceparent() returns the value only when it is valid."
+
+[[extra.faq]]
+q = "How fast is it?"
+a = "Faster than the official cloudevents-sdk crate at reading and writing the JSON format, and on par for HTTP binary mode, while checking every rule the SDK skips. just bench in the repository prints both side by side."
+
+[[extra.faq]]
 q = "Why was my event refused?"
 a = "Refusal::code() names the class (missing-attribute, invalid-attribute, duplicate-attribute, ...) and attribute() names the attribute. The Display text says what was wrong and cites the section of the specification it breaks. The Refusals page lists every code."
 

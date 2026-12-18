@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.3.0 (2026-12-18)
+
+Breaking:
+
+- A typed extension setter promises its accessor: `build()` refuses what
+  `Event::traceparent`, `classification`, `auth`, `dataref` or `deprecation` would refuse,
+  for each extension a typed setter wrote. `.traceparent("00-x")`, `.authid(…)` without
+  `.authtype(…)`, `.dataregulation(&["GD PR"])` now fail at build. `extension(name, …)`
+  and every reader are unchanged: reading never fails on an extension's own rule.
+
+Added:
+
+- `ext::is_traceparent`: the W3C Trace Context check, for a trace context in hand before
+  an event exists.
+- `just bench`: the hot paths next to `cloudevents-sdk`.
+
+Faster:
+
+- HTTP and Kafka binary mode read without copying plain header values or the names
+  (1.23 → 0.89 µs for a nine-header event) and write without converting text attributes.
+- The JSON writer copies unescaped runs whole and borrows extension text (0.46 → 0.30 µs).
+- The String rule takes a fast path for ASCII.
+
+Fixed:
+
+- The lockfile moved off the yanked `serde` 1.0.229.
+- Site: guide headings were transparent until hovered; muted text, the primary button and
+  the code highlighting now meet WCAG AA contrast in both themes.
+
 ## 0.2.0 (2026-12-07)
 
 Security: requires `serde_json` 1.0.157. With 1.0.154, a crafted filter list

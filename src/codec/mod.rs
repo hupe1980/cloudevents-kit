@@ -13,20 +13,30 @@ use core::fmt::Write;
 /// Appends `s` as a JSON string literal (RFC 8259 §7): quotes, backslash and control
 /// characters escaped, everything else as UTF-8.
 pub(crate) fn push_json_string(out: &mut String, s: &str) {
+    out.reserve(s.len() + 2);
     out.push('"');
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if u32::from(c) < 0x20 => {
-                let _ = write!(out, "\\u{:04x}", u32::from(c));
-            }
-            c => out.push(c),
+    // Escapes are ASCII, so every split falls on a character boundary; text between
+    // them is copied as one run.
+    let mut start = 0;
+    for (i, b) in s.bytes().enumerate() {
+        let escape = match b {
+            b'"' => "\\\"",
+            b'\\' => "\\\\",
+            b'\n' => "\\n",
+            b'\r' => "\\r",
+            b'\t' => "\\t",
+            0..0x20 => "",
+            _ => continue,
+        };
+        out.push_str(s.get(start..i).unwrap_or_default());
+        if escape.is_empty() {
+            let _ = write!(out, "\\u{b:04x}");
+        } else {
+            out.push_str(escape);
         }
+        start = i + 1;
     }
+    out.push_str(s.get(start..).unwrap_or_default());
     out.push('"');
 }
 
@@ -73,5 +83,14 @@ mod tests {
         let mut s = String::new();
         push_json_string(&mut s, "a\"b\\c\n\u{1}é");
         assert_eq!(s, "\"a\\\"b\\\\c\\n\\u0001é\"");
+        // Every control character, escapes at both ends and between multi-byte runs:
+        // serde_json reads back the original text.
+        let mut text: String = (0u8..0x20).map(char::from).collect();
+        text.push_str("\"€😀\\x\u{7f}\u{fdd0}\"");
+        for t in [text.as_str(), "", "plain", "\"", "é\n"] {
+            let mut out = String::new();
+            push_json_string(&mut out, t);
+            assert_eq!(serde_json::from_str::<String>(&out).ok().as_deref(), Some(t), "{out}");
+        }
     }
 }

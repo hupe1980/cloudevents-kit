@@ -2,6 +2,9 @@
 title = "Kafka"
 description = "The CloudEvents Kafka binding as pure functions: binary and structured records, the record key from partitionkey, tombstones, and reading headers from any Kafka client."
 weight = 60
+
+[extra]
+seo_title = "CloudEvents Kafka binding in Rust"
 +++
 
 The Kafka binding works like the HTTP one, with no Kafka client in the crate: an event

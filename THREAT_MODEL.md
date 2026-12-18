@@ -20,8 +20,11 @@ CloudEvent and nothing more.
 | A written header value splits the HTTP response or request (CR, LF, NUL) | String values with control characters are refused on build; HTTP header values are percent-encoded so every byte written is visible ASCII; the web hook origin is echoed only when it is visible ASCII, and never `*` unless the receiver calls `allow_any` |
 | Invalid or overlong UTF-8 in a header value is read as something else | Refused after percent-decoding |
 | Event or filter content reaches a log or terminal and forges lines or escape sequences | `Display` of `Event` and `Refusal` escapes control and non-ASCII characters and truncates long values, the path of a filter refusal included |
-| A vulnerable dependency is resolved downstream | The manifest's minimum versions exclude known advisories (`serde_json` ≥ 1.0.157); `cargo deny` checks advisories in CI |
+| A vulnerable or yanked dependency is resolved | The manifest's minimum versions exclude known advisories (`serde_json` ≥ 1.0.157); `cargo deny` checks advisories and yanked versions in CI |
+| A producer writes a `traceparent`, classification or auth context that receivers drop or refuse | A typed setter's value is refused at build when its accessor would refuse it; `ext::is_traceparent` checks a trace context before an event exists |
+| A router re-writes an event and changes it | Header values decoded once, by one rule, whether copied or not; JSON strings escaped for every control character, quote and backslash; `time` and data written as read; differential and round-trip property tests |
 | Event data (personal data, secrets) reaches a log | `Debug` of `Data` and `Event` shows the kind and length only; refusals never quote data; `data_as` errors name line and column, not content |
+| A reader refuses a valid event because of an extension's own rule | Readers check only the CloudEvents type system; the typed accessors apply an extension's rule when called |
 | An event without the classification a receiver needs is processed | `Profile::classification` refuses a missing or unknown level, regulation or category |
 | A JSON body is decoded as JSON although the sender did not say so | `data_as` decodes only when `datacontenttype` declares JSON, or the data came as JSON |
 

@@ -6,6 +6,8 @@
 //! UTF-8 in header values.
 #![cfg(feature = "json")]
 
+use std::fmt::Write as _;
+
 use cloudevents_kit::{Data, Event, Refusal, http, json, kafka};
 
 const OK: &str = r#""specversion":"1.0","id":"1","source":"/s","type":"t""#;
@@ -350,7 +352,56 @@ fn builder() {
         "invalid-attribute",
         Some("subject"),
     );
-    // W3C Trace Context: a receiver ignores a traceparent it cannot parse and starts a
-    // new trace, so the event is not refused for it, and `traceparent()` is `None`.
-    assert_eq!(r(Event::builder("1", "/s", "t").traceparent("00-xyz")).unwrap().traceparent(), None);
+    // A typed setter refuses what its accessor would refuse [W3C Trace Context §3.2].
+    check(
+        "typed traceparent",
+        r(Event::builder("1", "/s", "t").traceparent("00-xyz")),
+        "invalid-attribute",
+        Some("traceparent"),
+    );
+    check(
+        "authid without authtype",
+        r(Event::builder("1", "/s", "t").authid("u1")),
+        "missing-attribute",
+        Some("authtype"),
+    );
+}
+
+/// Reading never fails on an extension's own rule: the event exists and the typed
+/// accessor reports it. A receiver ignores a `traceparent` it cannot parse and starts a
+/// new trace [W3C Trace Context §3.2].
+#[test]
+fn readers_do_not_apply_extension_rules() {
+    // (attribute, JSON text, header text)
+    let bad = [
+        ("traceparent", "00-xyz", "00-xyz"),
+        ("authid", "u1", "u1"),
+        ("dataregulation", "GD PR", "GD%20PR"),
+        ("dataref", "a b", "a%20b"),
+    ];
+    let mut body = format!(r#"{OK},"dataclassification":"internal""#);
+    let names: Vec<String> = bad.iter().map(|(n, ..)| format!("ce-{n}")).collect();
+    let mut headers = vec![
+        ("ce-specversion", "1.0"),
+        ("ce-id", "1"),
+        ("ce-source", "/s"),
+        ("ce-type", "t"),
+        ("ce-dataclassification", "internal"),
+    ];
+    for ((name, text, header_text), header) in bad.iter().zip(&names) {
+        let _ = write!(body, r#","{name}":"{text}""#);
+        headers.push((header, header_text));
+    }
+    let json = json::from_slice(format!("{{{body}}}").as_bytes()).unwrap();
+    let binary = http::read(&headers, b"").unwrap();
+    for e in [&json, &binary] {
+        assert_eq!(e.traceparent(), None);
+        assert_eq!(e.extension("traceparent").and_then(|v| v.as_str()), Some("00-xyz"));
+        assert_eq!(e.auth().unwrap_err().attribute(), Some("authtype"));
+        assert_eq!(e.classification().unwrap_err().attribute(), Some("dataregulation"));
+        assert_eq!(e.dataref().unwrap_err().attribute(), Some("dataref"));
+        // Read back into a builder, nothing is checked until a typed setter runs.
+        assert!(e.clone().into_builder().subject("s").build().is_ok());
+    }
+    assert_eq!(json, binary);
 }

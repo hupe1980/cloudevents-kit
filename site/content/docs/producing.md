@@ -2,6 +2,9 @@
 title = "Producing"
 description = "Build CloudEvents with the checked builder, choose a data kind, and write binary, structured or batched HTTP messages and the JSON format."
 weight = 30
+
+[extra]
+seo_title = "Producing CloudEvents in Rust: builder, HTTP binary and structured mode"
 +++
 
 ## The builder
@@ -64,8 +67,9 @@ assert_eq!(t.as_str(), "2026-01-01T00:00:00.5Z");
 [`Value`](https://docs.rs/cloudevents-kit/latest/cloudevents_kit/enum.Value.html):
 `bool`, `i32`, `&str`, `String`, bytes or a `Timestamp`. `Value::uri` and
 `Value::uri_ref` make the two URI types, checked. The documented extensions have setters
-named after their attribute (`partitionkey`, `traceparent`, `dataclassification`, …):
-see [Profiles and extensions](@/docs/extensions.md).
+named after their attribute (`partitionkey`, `traceparent`, `dataclassification`, …), and
+`build()` refuses what their typed accessor would refuse: see
+[Profiles and extensions](@/docs/extensions.md).
 
 {% <rust> %}
 ```rust

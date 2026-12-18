@@ -57,8 +57,11 @@ impl IntoTimestamp for String {
 /// value and returns the first refusal, so there is no partially valid event.
 ///
 /// Setters for the documented extensions use the attribute's wire name
-/// (`partitionkey`, `traceparent`, …); [`extension`](EventBuilder::extension) sets any
-/// other. Setting an attribute twice keeps the last value.
+/// (`partitionkey`, `traceparent`, …) and promise that the typed accessor reads the value
+/// back: `build` refuses what [`Event::traceparent`], [`classification`](Event::classification),
+/// [`auth`](Event::auth), [`dataref`](Event::dataref) or [`deprecation`](Event::deprecation)
+/// would refuse. [`extension`](EventBuilder::extension) sets any attribute and checks
+/// only its type, as a reader does. Setting an attribute twice keeps the last value.
 #[derive(Debug, Clone)]
 #[must_use = "an EventBuilder does nothing until `build` is called"]
 pub struct EventBuilder {
@@ -72,7 +75,16 @@ pub struct EventBuilder {
     extensions: Vec<(String, Value)>,
     data: Option<Data>,
     error: Option<Refusal>,
+    /// The extension groups a typed setter touched; `build` runs their accessors' rules.
+    checks: u8,
 }
+
+/// Extension groups whose typed accessor has a rule.
+const TRACE: u8 = 1;
+const CLASSIFY: u8 = 1 << 1;
+const AUTH: u8 = 1 << 2;
+const DATAREF: u8 = 1 << 3;
+const DEPRECATION: u8 = 1 << 4;
 
 impl EventBuilder {
     pub(crate) fn new(id: String, source: String, ty: String) -> Self {
@@ -87,6 +99,7 @@ impl EventBuilder {
             extensions: Vec::new(),
             data: None,
             error: None,
+            checks: 0,
         }
     }
 
@@ -102,7 +115,14 @@ impl EventBuilder {
             extensions: e.extensions.into_iter().map(|(n, v)| (n.into(), v)).collect(),
             data: e.data,
             error: None,
+            checks: 0,
         }
+    }
+
+    /// A typed setter: sets the extension and marks its group for `build`.
+    fn typed(mut self, group: u8, name: &str, value: Value) -> Self {
+        self.checks |= group;
+        self.extension(name, value)
     }
 
     fn fail(&mut self, r: Refusal) {
@@ -209,18 +229,18 @@ impl EventBuilder {
     /// `dataclassification` [EXT data-classification]: `public`, `internal`,
     /// `confidential`, `restricted`, or a value of your own.
     pub fn dataclassification(self, level: impl Into<String>) -> Self {
-        self.extension("dataclassification", Value::from(level.into()))
+        self.typed(CLASSIFY, "dataclassification", Value::from(level.into()))
     }
 
     /// `dataregulation` [EXT data-classification]: the regulations, written as the
     /// comma-delimited list the extension defines (`GDPR,HIPAA`).
     pub fn dataregulation(self, regulations: &[&str]) -> Self {
-        self.extension("dataregulation", Value::from(regulations.join(",")))
+        self.typed(CLASSIFY, "dataregulation", Value::from(regulations.join(",")))
     }
 
     /// `datacategory` [EXT data-classification], such as `standard` or `sensitive`.
     pub fn datacategory(self, category: impl Into<String>) -> Self {
-        self.extension("datacategory", Value::from(category.into()))
+        self.typed(CLASSIFY, "datacategory", Value::from(category.into()))
     }
 
     /// `correlationid` [EXT correlation].
@@ -245,23 +265,24 @@ impl EventBuilder {
     /// `authtype` [EXT authcontext]: `app_user`, `user`, `service_account`, `api_key`,
     /// `system`, `unauthenticated`, `unknown`, or another.
     pub fn authtype(self, v: impl Into<String>) -> Self {
-        self.extension("authtype", Value::from(v.into()))
+        self.typed(AUTH, "authtype", Value::from(v.into()))
     }
 
     /// `authid` [EXT authcontext].
     pub fn authid(self, v: impl Into<String>) -> Self {
-        self.extension("authid", Value::from(v.into()))
+        self.typed(AUTH, "authid", Value::from(v.into()))
     }
 
     /// `authclaims` [EXT authcontext]. It MUST NOT carry credentials.
     pub fn authclaims(self, v: impl Into<String>) -> Self {
-        self.extension("authclaims", Value::from(v.into()))
+        self.typed(AUTH, "authclaims", Value::from(v.into()))
     }
 
     /// `traceparent` [EXT distributed-tracing]: the W3C Trace Context of the trace that
-    /// started the chain.
+    /// started the chain. `build` refuses a value that is not one
+    /// ([`is_traceparent`](crate::ext::is_traceparent)).
     pub fn traceparent(self, v: impl Into<String>) -> Self {
-        self.extension("traceparent", Value::from(v.into()))
+        self.typed(TRACE, "traceparent", Value::from(v.into()))
     }
 
     /// `tracestate` [EXT distributed-tracing].
@@ -276,14 +297,14 @@ impl EventBuilder {
 
     /// `dataref` [EXT dataref]: where the data can be fetched (claim check).
     pub fn dataref(self, v: &str) -> Self {
-        self.extension("dataref", Value::UriRef(v.into()))
+        self.typed(DATAREF, "dataref", Value::UriRef(v.into()))
     }
 
     /// `deprecated: true` [EXT deprecation]. Set `deprecationfrom`,
     /// `deprecationsunset` and `deprecationmigration` with
     /// [`extension`](EventBuilder::extension).
     pub fn deprecated(self) -> Self {
-        self.extension("deprecated", true)
+        self.typed(DEPRECATION, "deprecated", Value::Boolean(true))
     }
 
     /// Checks every value and returns the event, or the first refusal.
@@ -291,7 +312,9 @@ impl EventBuilder {
     /// # Errors
     ///
     /// [`Refusal::Invalid`] for a value that breaks its type or a format rule,
-    /// [`Refusal::InvalidName`] for a bad or reserved extension name.
+    /// [`Refusal::InvalidName`] for a bad or reserved extension name, and, for an
+    /// extension set by its typed setter, the typed accessor's refusal
+    /// ([`Refusal::Invalid`] or [`Refusal::Missing`]).
     pub fn build(self) -> Result<Event, Refusal> {
         if let Some(r) = self.error {
             return Err(r);
@@ -343,7 +366,7 @@ impl EventBuilder {
                 _ => {}
             }
         }
-        Ok(Event {
+        let event = Event {
             id: self.id.into(),
             source: self.source.into(),
             ty: self.ty.into(),
@@ -353,8 +376,38 @@ impl EventBuilder {
             time: self.time,
             extensions,
             data: self.data,
-        })
+        };
+        if self.checks != 0 {
+            typed_rules(&event, self.checks)?;
+        }
+        Ok(event)
     }
+}
+
+/// The rules of the extension groups a typed setter touched: what the typed accessor
+/// would refuse is refused here, so an emitter cannot write what a receiver drops.
+fn typed_rules(event: &Event, checks: u8) -> Result<(), Refusal> {
+    if checks & TRACE != 0
+        && event.extension("traceparent").is_some_and(|v| !v.as_str().is_some_and(crate::ext::is_traceparent))
+    {
+        return Err(Refusal::invalid(
+            "traceparent",
+            "is not a W3C traceparent [W3C Trace Context §3.2, EXT distributed-tracing]",
+        ));
+    }
+    if checks & CLASSIFY != 0 {
+        event.classification()?;
+    }
+    if checks & AUTH != 0 {
+        event.auth()?;
+    }
+    if checks & DATAREF != 0 {
+        event.dataref()?;
+    }
+    if checks & DEPRECATION != 0 {
+        event.deprecation()?;
+    }
+    Ok(())
 }
 
 fn non_empty_string(attribute: &str, s: &str) -> Result<(), Refusal> {
@@ -422,8 +475,51 @@ mod tests {
     #[test]
     fn into_builder_round_trips() {
         let e = Event::builder("1", "/s", "t").subject("x").extension("a", 1).build().unwrap();
-        let again = e.clone().into_builder().traceparent("00-x").build().unwrap();
+        let again = e.clone().into_builder().tracestate("x=1").build().unwrap();
         assert_eq!(again.subject(), Some("x"));
-        assert_eq!(again.into_builder().remove("traceparent").build().unwrap(), e);
+        assert_eq!(again.into_builder().remove("tracestate").build().unwrap(), e);
+    }
+
+    const TP: &str = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
+
+    #[test]
+    fn typed_setters_refuse_what_their_accessor_refuses() {
+        let ok = || Event::builder("1", "/s", "t");
+        let attribute = |b: EventBuilder| b.build().unwrap_err().attribute().map(String::from);
+        assert_eq!(attribute(ok().traceparent("00-abc")).as_deref(), Some("traceparent"));
+        assert_eq!(attribute(ok().traceparent(TP.replace("00-", "ff-"))).as_deref(), Some("traceparent"));
+        assert!(ok().traceparent(TP).build().is_ok());
+        assert!(ok().traceparent(alloc::format!("01{}-later", &TP[2..])).build().is_ok());
+        assert_eq!(attribute(ok().authid("u1")).as_deref(), Some("authtype"));
+        assert!(ok().authid("u1").authtype("user").build().is_ok());
+        assert_eq!(
+            attribute(ok().dataclassification("internal").dataregulation(&["GD PR"])).as_deref(),
+            Some("dataregulation")
+        );
+        assert_eq!(attribute(ok().datacategory("x")).as_deref(), Some("dataclassification"));
+        assert!(ok().dataclassification("internal").dataregulation(&["GDPR"]).build().is_ok());
+        assert_eq!(attribute(ok().dataref("a b")).as_deref(), Some("dataref"));
+        let sunset_first = ok()
+            .deprecated()
+            .extension("deprecationfrom", "2026-02-01T00:00:00Z")
+            .extension("deprecationsunset", "2026-01-01T00:00:00Z");
+        assert_eq!(attribute(sunset_first).as_deref(), Some("deprecationsunset"));
+    }
+
+    #[test]
+    fn extension_and_readers_stay_lenient() {
+        let ok = || Event::builder("1", "/s", "t");
+        for (name, value) in [("traceparent", "00-abc"), ("authid", "u1"), ("dataregulation", "GD PR")] {
+            assert!(ok().extension(name, value).build().is_ok(), "{name}");
+        }
+        // A typed setter overwritten by `extension` is still checked: a typed setter ran.
+        assert!(ok().traceparent(TP).extension("traceparent", "x").build().is_err());
+        // `into_builder` starts unmarked; an old invalid sibling surfaces only when a
+        // typed setter of its group runs.
+        let read = ok().extension("authid", "u1").build().unwrap();
+        assert!(read.clone().into_builder().subject("s").build().is_ok());
+        assert!(read.into_builder().authclaims("c").build().is_err());
+        // Removing the whole group leaves nothing to check.
+        assert!(ok().traceparent("bad").remove("traceparent").build().is_ok());
     }
 }

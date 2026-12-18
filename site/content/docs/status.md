@@ -2,6 +2,9 @@
 title = "Status"
 description = "Which CloudEvents documents and versions cloudevents-kit implements, what it was tested against, and what it does not do."
 weight = 120
+
+[extra]
+seo_title = "CloudEvents spec coverage and conformance of cloudevents-kit"
 +++
 
 cloudevents-kit is **experimental**: the documents below are implemented, the API may

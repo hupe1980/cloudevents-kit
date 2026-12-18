@@ -2,6 +2,9 @@
 title = "CloudEvents in ten minutes"
 description = "What a CloudEvent is: attributes, identity, the type system, data, extensions, and the difference between an event format and a protocol binding with its binary, structured and batched modes."
 weight = 5
+
+[extra]
+seo_title = "CloudEvents explained: attributes, formats and bindings"
 +++
 
 CloudEvents is a CNCF specification for describing events the same way everywhere. It

@@ -2,6 +2,9 @@
 title = "Receiving"
 description = "Read CloudEvents from HTTP requests: headers from axum, hyper or any server, mode detection, binary and structured mode, batches, limits and what to answer."
 weight = 20
+
+[extra]
+seo_title = "Receiving CloudEvents over HTTP in Rust (axum, hyper, any server)"
 +++
 
 A receiver calls one function with the request's headers and body:

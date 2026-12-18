@@ -2,6 +2,9 @@
 title = "Getting started"
 description = "Add cloudevents-kit, receive an event over HTTP, build and send one, and handle refusals."
 weight = 10
+
+[extra]
+seo_title = "Getting started with CloudEvents in Rust"
 +++
 
 New to CloudEvents? [CloudEvents in ten minutes](@/docs/basics.md) covers attributes,
@@ -11,11 +14,11 @@ modes and bindings first.
 
 ```toml
 [dependencies]
-cloudevents-kit = "0.2"
+cloudevents-kit = "0.3"
 # Take an axum or hyper `&http::HeaderMap` as it is:
-# cloudevents-kit = { version = "0.2", features = ["http"] }
+# cloudevents-kit = { version = "0.3", features = ["http"] }
 # No std, no dependencies (binary mode on HTTP and Kafka only):
-# cloudevents-kit = { version = "0.2", default-features = false }
+# cloudevents-kit = { version = "0.3", default-features = false }
 ```
 
 | Feature | Default | Adds | Dependencies |

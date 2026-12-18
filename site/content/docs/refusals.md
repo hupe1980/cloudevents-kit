@@ -2,6 +2,9 @@
 title = "Refusals"
 description = "Every refusal code of cloudevents-kit: what it means, which variant carries it, and what typically causes it."
 weight = 80
+
+[extra]
+seo_title = "CloudEvents validation errors: every refusal code"
 +++
 
 Every failure, whether reading, building, checking a profile or parsing a filter, is one

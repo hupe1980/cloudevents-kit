@@ -62,6 +62,10 @@ deny:
 oracles:
     cargo test --locked --release -p cloudevents-kit-oracles
 
+# Rough timings of the hot paths, next to cloudevents-sdk (not a gate).
+bench:
+    cargo run -q --locked --release -p cloudevents-kit-oracles --example bench
+
 # Fuzz each target (nightly + cargo-fuzz).
 fuzz seconds="60":
     cd fuzz && for t in json http_read kafka_read filter values sql; do cargo +nightly fuzz run "$t" -- -max_total_time={{seconds}} -timeout=20 || exit 1; done

@@ -146,7 +146,10 @@ fn write_event(out: &mut String, e: &Event) {
                 out.push(':');
                 out.push_str(crate::codec::int_text(*n, &mut [0; 11]));
             }
-            other => member(out, name, &alloc::string::ToString::to_string(other)),
+            other => match other.as_str() {
+                Some(text) => member(out, name, text),
+                None => member(out, name, &alloc::string::ToString::to_string(other)),
+            },
         }
     }
     if let Some(data) = &e.data {

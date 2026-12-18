@@ -2,6 +2,9 @@
 title = "Security"
 description = "What a CloudEvent can and cannot prove, what cloudevents-kit guarantees on hostile input, and how to deploy a receiver."
 weight = 100
+
+[extra]
+seo_title = "CloudEvents security: what an event proves, hostile input"
 +++
 
 ## What a CloudEvent cannot do

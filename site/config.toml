@@ -19,13 +19,13 @@ bottom_footnotes = true
 
 [markdown.highlighting]
 style = "class"
-light_theme = "ayu-light"
-dark_theme = "ayu-dark"
+light_theme = "github-light-high-contrast"
+dark_theme = "github-dark-high-contrast"
 
 [extra]
 repository = "https://github.com/hupe1980/cloudevents-kit"
 crate_name = "cloudevents-kit"
-version = "0.2.0"
+version = "0.3.0"
 crates_io = "https://crates.io/crates/cloudevents-kit"
 docs_rs = "https://docs.rs/cloudevents-kit"
 license = "MIT OR Apache-2.0"

@@ -1,6 +1,6 @@
 [package]
 name = "cloudevents-kit"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.85"
 description = "Strict, sans-I/O CloudEvents 1.0 for Rust: JSON, HTTP and Kafka bindings as pure functions, typed extensions, receiver profiles, Subscriptions API filters with CloudEvents SQL (CESQL); no_std"

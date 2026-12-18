@@ -56,7 +56,7 @@
   <section aria-labelledby="why">
     <h2 id="why">Why cloudevents-kit</h2>
     <div class="grid">
-      <div class="card"><h3>Valid by construction</h3><p>Every reader goes through the one builder. Code that holds an <code>Event</code> never checks it again.</p></div>
+      <div class="card"><h3>Valid by construction</h3><p>Every reader goes through the one builder. Code that holds an <code>Event</code> never checks it again, and a typed setter cannot write what a receiver would drop.</p></div>
       <div class="card"><h3>Refusals you can act on</h3><p>One error type with thirteen stable codes for metrics and dead-letter queues, the attribute named, the rule cited. Peer text is escaped, data is never quoted.</p></div>
       <div class="card"><h3>Nothing changed in transit</h3><p><code>time</code> keeps the text that was sent, data keeps its bytes. An event equals itself after any trip through a format or binding.</p></div>
       <div class="card"><h3>Runs anywhere</h3><p>Sans-I/O: headers and bytes in, an event out. No framework, no runtime, <code>no_std</code>, Cortex-M and WebAssembly.</p></div>

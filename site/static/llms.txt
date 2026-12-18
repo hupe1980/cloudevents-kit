@@ -13,7 +13,10 @@ Key facts: `http::read(headers, body)` reads binary or structured mode from any 
 (`&http::HeaderMap` with feature `http`, slices of pairs, `headers(iter)`);
 `Event::builder(id, source, type)...build()` checks every value; `http::binary`,
 `http::structured`, `http::batch` and `kafka::binary`/`structured` return headers and a
-body. Every failure is a `Refusal` with a stable `code()` and `attribute()`. Duplicate
+body. Typed extension setters (`traceparent`, `authid`, `dataregulation`, …) make `build()`
+refuse what the typed accessor would refuse; `ext::is_traceparent` checks a W3C
+`traceparent` before an event exists; readers never fail on an extension's own rule.
+Every failure is a `Refusal` with a stable `code()` and `attribute()`. Duplicate
 attributes, `ce-data` and disagreeing headers are refused. `time` keeps its text; data
 keeps its bytes. Filters: missing attribute is false, values compare as canonical
 strings, invalid filters are refused. `sql`/`cesql` filters and `sql::Expression`

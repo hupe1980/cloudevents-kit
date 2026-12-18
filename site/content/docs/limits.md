@@ -2,6 +2,9 @@
 title = "Limits"
 description = "The bounds cloudevents-kit applies to every input a peer controls: event and batch size, events per batch, attributes, id length and filter size, with their defaults."
 weight = 90
+
+[extra]
+seo_title = "CloudEvents size limits for untrusted input in Rust"
 +++
 
 Every reader and the filter parser apply

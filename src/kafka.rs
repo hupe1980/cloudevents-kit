@@ -75,7 +75,7 @@ pub fn binary(event: &Event, key_choice: Key<'_>) -> Result<Record, Refusal> {
         let mut n = String::with_capacity(3 + name.len());
         n.push_str("ce_");
         n.push_str(name);
-        headers.push((n, value.into_bytes()));
+        headers.push((n, value.into_owned().into_bytes()));
     }
     Ok(Record { key, headers, value: event.data().map(|d| d.as_bytes().to_vec()) })
 }

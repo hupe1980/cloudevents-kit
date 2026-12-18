@@ -14,7 +14,7 @@
 //! attribute), [`binary`] (attributes as percent-encoded `ce-` headers, the data as the
 //! body) and [`batch`].
 
-use alloc::{string::String, vec, vec::Vec};
+use alloc::{borrow::Cow, string::String, vec, vec::Vec};
 
 use crate::{
     Data, Event, EventBuilder, Headers, Limits, Refusal, Value,
@@ -188,8 +188,8 @@ pub fn binary(event: &Event) -> Message {
 }
 
 /// Every attribute but `datacontenttype` as `(name, canonical string)`, in writing
-/// order; shared with the Kafka binding.
-pub(crate) fn attributes(e: &Event) -> impl Iterator<Item = (&str, String)> {
+/// order, borrowed where the value is text; shared with the Kafka binding.
+pub(crate) fn attributes(e: &Event) -> impl Iterator<Item = (&str, Cow<'_, str>)> {
     let core = [
         ("specversion", Some(crate::SPEC_VERSION)),
         ("id", Some(&*e.id)),
@@ -199,9 +199,15 @@ pub(crate) fn attributes(e: &Event) -> impl Iterator<Item = (&str, String)> {
         ("subject", e.subject.as_deref()),
         ("time", e.time.as_ref().map(crate::Timestamp::as_str)),
     ];
-    core.into_iter()
-        .filter_map(|(n, v)| v.map(|v| (n, String::from(v))))
-        .chain(e.extensions().map(|(n, v)| (n, alloc::string::ToString::to_string(v))))
+    core.into_iter().filter_map(|(n, v)| v.map(|v| (n, Cow::Borrowed(v)))).chain(e.extensions().map(
+        |(n, v)| {
+            let text = match v.as_str() {
+                Some(s) => Cow::Borrowed(s),
+                None => Cow::Owned(alloc::string::ToString::to_string(v)),
+            };
+            (n, text)
+        },
+    ))
 }
 
 /// The headers of a request, sorted out once.
@@ -290,6 +296,7 @@ impl Collected {
         self.content_type.as_deref().map_or(Mode::Binary, media::mode)
     }
 
+    #[cfg(feature = "json")]
     fn decode(&self, name: &str, raw: &[u8]) -> Result<String, Refusal> {
         if self.percent {
             percent::decode(raw).map_err(|reason| Refusal::invalid(name, reason))
@@ -324,43 +331,54 @@ impl Collected {
         Err(Refusal::malformed("structured mode needs the `json` feature"))
     }
 
-    /// Binary mode: the attributes are headers, the data is the body.
+    fn decode_owned(percent: bool, name: &str, raw: Vec<u8>) -> Result<String, Refusal> {
+        if percent {
+            percent::decode_owned(raw).map_err(|reason| Refusal::invalid(name, reason))
+        } else {
+            String::from_utf8(raw).map_err(|_| Refusal::invalid(name, "is not UTF-8 [KAFKA §3.2.3]"))
+        }
+    }
+
+    /// Binary mode: the attributes are headers, the data is the body. Values are moved
+    /// into the event, not copied.
     pub(crate) fn binary(self, limits: &Limits, body: Option<&[u8]>) -> Result<Event, Refusal> {
         if !self.attributes.iter().any(|(n, _)| n == "specversion") {
             return Err(Refusal::NotACloudEvent);
         }
-        let mut values = Vec::with_capacity(self.attributes.len());
-        for (name, raw) in &self.attributes {
-            values.push((name.as_str(), self.decode(name, raw)?));
+        let mut values: Vec<(String, Option<String>)> = Vec::with_capacity(self.attributes.len());
+        for (name, raw) in self.attributes {
+            let value = Collected::decode_owned(self.percent, &name, raw)?;
+            values.push((name, Some(value)));
         }
-        let find = |n: &str| values.iter().find(|(name, _)| *name == n).map(|(_, v)| v.as_str());
-        match find("specversion") {
+        let mut take = |n: &str| values.iter_mut().find(|(name, _)| name == n).and_then(|(_, v)| v.take());
+        match take("specversion").as_deref() {
             Some(crate::SPEC_VERSION) => {}
             Some(other) => return Err(Refusal::Unsupported { specversion: other.into() }),
             None => return Err(Refusal::NotACloudEvent),
         }
-        if find("datacontenttype").is_some() {
+        if take("datacontenttype").is_some() {
             return Err(Refusal::invalid(
                 "datacontenttype",
                 "MUST NOT be a ce- header in binary mode; it is the content-type header [HTTP §3.1.1, KAFKA §3.2.1]",
             ));
         }
-        let required = |n: &str| find(n).map(String::from).ok_or_else(|| Refusal::missing(n));
-        let id = required("id")?;
+        let id = take("id").ok_or_else(|| Refusal::missing("id"))?;
         if id.len() > limits.id_bytes {
             return Err(Refusal::too_large("id_bytes", limits.id_bytes, id.len()));
         }
-        let mut b = EventBuilder::new(id, required("source")?, required("type")?);
-        if let Some(ct) = &self.content_type {
-            b = b.datacontenttype(ct.as_str());
+        let source = take("source").ok_or_else(|| Refusal::missing("source"))?;
+        let ty = take("type").ok_or_else(|| Refusal::missing("type"))?;
+        let mut b = EventBuilder::new(id, source, ty);
+        if let Some(ct) = self.content_type {
+            b = b.datacontenttype(ct);
         }
         for (name, value) in values {
-            b = match name {
-                "specversion" | "id" | "source" | "type" => b,
+            let Some(value) = value else { continue };
+            b = match name.as_str() {
                 "dataschema" => b.dataschema(value),
                 "subject" => b.subject(value),
                 "time" => b.time(value),
-                other => b.extension(other, Value::String(value.into())),
+                _ => b.extension(name, Value::String(value.into())),
             };
         }
         if let Some(body) = body {
